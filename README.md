@@ -1,0 +1,70 @@
+# SplitMax — Multi-Card Checkout Split Optimizer
+
+SplitMax works out exactly how to split one big online purchase across credit cards, debit cards and the merchant's own gift cards, so you get past bonus caps and checkout limits and earn the most cash back.
+
+For the spec's reference order ($4,172.92 at Costco.com), it finds **$506.50 back (12.14%)**:
+
+| Payment | Charge | Rate | Back |
+|---|---|---|---|
+| BofA Customized Cash (Member tier) | $2,500.00 direct | 6.30% | $157.50 |
+| PayPal Debit → 2 × $500 Shop Cards | $1,000.00 | 5.00% | $50.00 |
+| 3% card → 1 × $500 + 2 × $100 Shop Cards | $700.00 ($672.92 applied, $27.08 left) | 3.00% | $21.00 |
+| Costco Executive 2% on $3,899.93 pre-tax | — | 2.00% | $78.00 |
+| BofA welcome bonus | — | one-time | $200.00 |
+
+## Run it on your computer
+
+You need Node.js 20 or newer.
+
+```bash
+npm install
+```
+
+```bash
+npm run dev
+```
+
+Open http://localhost:3000. The app works without any API key. Only the built-in rule checks run until you add one.
+
+To turn on the AI check, copy `.env.example` to `.env.local` and set `GEMINI_API_KEY` (get a key at Google AI Studio).
+
+Run the tests:
+
+```bash
+npm test
+```
+
+## Deploy on Vercel
+
+1. Push this repository to GitHub.
+2. At vercel.com, choose **Add New → Project** and import the repository. Vercel detects Next.js automatically.
+3. Under **Environment Variables**, add `GEMINI_API_KEY` (optional) and, if you like, `GEMINI_MODEL` (default `gemini-2.5-flash-lite`).
+4. Click **Deploy**. Every push to `main` redeploys.
+
+## How it works
+
+```
+Browser (wallet saved in localStorage)
+   │  POST /api/plan
+   ▼
+Deterministic solver ──► Rule audit ──► AI gatekeeper (Gemini) ──► 3 plans + verdicts
+   ▲                                          │
+   └──── drop rejected card, re-solve ◄───────┘   (self-healing, max 2 rounds)
+```
+
+- **Solver** (`lib/solver.ts`): integer-cent math. One card pays the merchant directly. Up to two other cards buy gift cards in fixed denominations ($50/$100/$250/$500 at Costco). A dynamic program over gift card totals finds the exact best split for each mode (3-Card Max, 2-Card Balanced, 1-Card Instant). The direct charge is then tuned to land exactly on a bonus cap or welcome-bonus threshold.
+- **Rule audit** (`lib/audit.ts`): checks that every dollar is applied exactly once, rewards add up, networks are accepted, gift card amounts are buyable and caps aren't exceeded. It also adds contextual warnings, such as the Costco Wallet caveat for installation orders and category-code risk.
+- **AI gatekeeper** (`lib/gatekeeper.ts`): Gemini reviews the plan for risks that are hard to encode as rules. It can add warnings or reject a card, but **it never changes a number**. Results are cached for 24 hours, and it runs only on multi-card, gift card or special-item plans. If it's off, slow or failing, the plan still shows with the rule checks.
+- **Rules data** (`lib/rules/cards.ts`, `lib/rules/merchants.ts`): 15 card templates and 6 merchants. Each rule has a `lastVerified` field; it is `null` until someone checks it against current terms.
+
+### Design decisions that differ from the spec
+
+1. **The hero comparison is fair.** "vs. a single 2% card" gives the baseline the same membership reward, because you'd earn that with any card. The one-time welcome bonus is shown separately. The benchmark's gain is therefore +$345.04, not +$423.04.
+2. **The AI doesn't verify the math.** Math is checked by code. The AI only adds caution.
+3. **Leftover gift card balance is penalized** (2% by default, adjustable). It's allowed only when it lets the direct card land exactly on a cap or welcome-bonus threshold. Otherwise the optimizer would buy unused gift cards to inflate rewards.
+
+## Before a public launch
+
+- **Verify the rules.** Check the Costco.com accepted networks, Shop Card denominations and per-order limits, whether Shop Cards can be partly applied, the BofA "Member ×1.10" tier, and every merchant marked "unverified". Then set `lastVerified`.
+- **Rate limiting.** The per-IP limit in `app/api/plan/route.ts` is per server instance. On Vercel, use a shared store (e.g. Upstash) if you expect abuse.
+- **Phase 3** (accounts, saved wallets across devices, cap tracking history) will need Supabase. Today the wallet lives in the browser and "Mark purchase complete" updates it there.
