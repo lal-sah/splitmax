@@ -14,7 +14,7 @@ For the spec's reference order ($4,172.92 at Costco.com), it finds **$506.50 bac
 
 ## Run it on your computer
 
-You need Node.js 20 or newer.
+You need a released Node.js version from 20.9 up to 26 (22 LTS recommended; `.nvmrc` pins it for nvm users). Pre-release builds such as Node 27 alpha break Next.js with errors like `rawHeaders.hasOwnProperty is not a function`.
 
 ```bash
 npm install

@@ -2,7 +2,7 @@
   "name": "splitmax",
   "version": "0.1.0",
   "private": true,
-  "description": "SplitMax — multi-card checkout split optimizer",
+  "description": "SplitMax \u2014 multi-card checkout split optimizer",
   "scripts": {
     "dev": "next dev",
     "build": "next build",
@@ -11,7 +11,7 @@
     "typecheck": "tsc --noEmit"
   },
   "engines": {
-    "node": ">=20"
+    "node": ">=20.9.0 <27"
   },
   "dependencies": {
     "next": "^16.5.3",
