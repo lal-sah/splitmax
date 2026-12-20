@@ -28,10 +28,14 @@ Open http://localhost:3000. The app works without any API key. Only the built-in
 
 To turn on the AI check, copy `.env.example` to `.env.local` and set `GEMINI_API_KEY` (get a key at Google AI Studio).
 
-Run the tests:
+Run the tests and the spec check:
 
 ```bash
 npm test
+```
+
+```bash
+npm run spec:check
 ```
 
 ## Deploy on Vercel
@@ -62,6 +66,28 @@ Deterministic solver ──► Rule audit ──► AI gatekeeper (Gemini) ─�
 1. **The hero comparison is fair.** "vs. a single 2% card" gives the baseline the same membership reward, because you'd earn that with any card. The one-time welcome bonus is shown separately. The benchmark's gain is therefore +$345.04, not +$423.04.
 2. **The AI doesn't verify the math.** Math is checked by code. The AI only adds caution.
 3. **Leftover gift card balance is penalized** (2% by default, adjustable). It's allowed only when it lets the direct card land exactly on a cap or welcome-bonus threshold. Otherwise the optimizer would buy unused gift cards to inflate rewards.
+
+## Spec-driven development (GitHub Spec Kit)
+
+SplitMax uses [GitHub Spec Kit](https://github.com/github/spec-kit) (v1.5.1). Every feature starts as a written spec before any code.
+
+- **Constitution**: `.specify/memory/constitution.md` holds the project's non-negotiable rules (deterministic cents math, AI advisory only, rules carry `lastVerified`, the benchmark test always passes, honest savings UX, no card numbers).
+- **Specs**: `specs/NNN-feature-name/` holds `spec.md` (user stories, acceptance scenarios, FR-### requirements), `plan.md` (design and Constitution Check) and `tasks.md`. `specs/001-split-optimizer/` documents the current app, and each requirement points to the test that covers it.
+- **Workflow** in Claude Code (skills in `.claude/skills/`): `/speckit-specify <what you want>` → `/speckit-clarify` → `/speckit-plan` → `/speckit-tasks` → `/speckit-implement`. `/speckit-analyze` checks that the spec, plan and tasks agree.
+- **CI** (`.github/workflows/ci.yml`) runs on every push and pull request: `npm run spec:check`, type-check, tests and build. The spec check fails if:
+  - the constitution has unfilled placeholders,
+  - a spec still has `[NEEDS CLARIFICATION]` or template text,
+  - `tasks.md` exists without `plan.md`,
+  - requirement IDs repeat,
+  - a spec marked `Implemented` still has unchecked tasks.
+
+To update Spec Kit later:
+
+```bash
+uvx --from git+https://github.com/github/spec-kit.git@vX.Y.Z specify init --here --force --integration claude
+```
+
+Your constitution and specs are kept, but review the diff before committing.
 
 ## Before a public launch
 

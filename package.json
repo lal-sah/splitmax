@@ -2,13 +2,14 @@
   "name": "splitmax",
   "version": "0.1.0",
   "private": true,
-  "description": "SplitMax \u2014 multi-card checkout split optimizer",
+  "description": "SplitMax — multi-card checkout split optimizer",
   "scripts": {
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "spec:check": "node scripts/check-specs.mjs"
   },
   "engines": {
     "node": ">=20.9.0 <27"
