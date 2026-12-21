@@ -38,6 +38,12 @@ npm test
 ```
 
 ```bash
+npm run test:e2e
+```
+
+`test:e2e` starts the app and runs the browser tests (the whole flow, accessibility checks with axe, and no sideways scrolling on phones). The first time, install the browser with `npx playwright install chromium`.
+
+```bash
 npm run spec:check
 ```
 
@@ -50,6 +56,19 @@ npm run spec:check
    - `APP_URL`: your site's address, e.g. `https://splitmax.vercel.app`. Stripe sends customers back here.
    - `GEMINI_API_KEY` (optional) and `GEMINI_MODEL` (default `gemini-2.5-flash-lite`).
 4. Click **Deploy**. Every push to `main` redeploys.
+
+## The guided flow (spec 003)
+
+The app asks one question per screen, in the style of Apple's Human Interface Guidelines (system font, grouped lists with checkmarks, one big button at the bottom, light and dark mode):
+
+1. **Where are you shopping?** Store, sales tax rate and store membership. "Try an example" fills in the Costco order.
+2. **What are you buying?** Each item's description, type and pre-tax price, with a running total.
+3. **Which cards do you have?** Tap to select; card details are optional.
+4. **Your savings.** The quote, the fee and the Pay button.
+
+After payment, **Your plan** shows the step-by-step plan, and "Start a new purchase" (after a confirmation) goes back to screen 1 with your cards remembered. Back (on screen or in the browser) and reloading never lose your answers. Continue always responds: if something's missing, the problem fields are marked and the first one is focused.
+
+The screens were checked against the [UI/UX Pro Max](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill) skill (in `.claude/skills/ui-ux-pro-max/`); the results are in `specs/003-guided-checkout-flow/checklists/ui-ux-pro-max.md`.
 
 ## Pricing: how SplitMax charges (spec 002)
 
@@ -94,9 +113,9 @@ Deterministic solver ──► Rule audit ──► AI gatekeeper (Gemini) ─�
 SplitMax uses [GitHub Spec Kit](https://github.com/github/spec-kit) (v1.5.1). Every feature starts as a written spec before any code.
 
 - **Constitution**: `.specify/memory/constitution.md` holds the project's non-negotiable rules (deterministic cents math, AI advisory only, rules carry `lastVerified`, the benchmark test always passes, honest savings UX, no card numbers).
-- **Specs**: `specs/NNN-feature-name/` holds `spec.md` (user stories, acceptance scenarios, FR-### requirements), `plan.md` (design and Constitution Check) and `tasks.md`. `specs/001-split-optimizer/` documents the optimizer, and `specs/002-paid-plan-unlock/` documents the paid quote flow. Each requirement points to the test that covers it.
+- **Specs**: `specs/NNN-feature-name/` holds `spec.md` (user stories, acceptance scenarios, FR-### requirements), `plan.md` (design and Constitution Check) and `tasks.md`. `specs/001-split-optimizer/` documents the optimizer, `specs/002-paid-plan-unlock/` documents the paid quote flow, and `specs/003-guided-checkout-flow/` documents the step-by-step screens. Each requirement points to the test that covers it.
 - **Workflow** in Claude Code (skills in `.claude/skills/`): `/speckit-specify <what you want>` → `/speckit-clarify` → `/speckit-plan` → `/speckit-tasks` → `/speckit-implement`. `/speckit-analyze` checks that the spec, plan and tasks agree.
-- **CI** (`.github/workflows/ci.yml`) runs on every push and pull request: `npm run spec:check`, type-check, tests and build. The spec check fails if:
+- **CI** (`.github/workflows/ci.yml`) runs on every push and pull request: `npm run spec:check`, type-check, tests, build, and the browser tests. The spec check fails if:
   - the constitution has unfilled placeholders,
   - a spec still has `[NEEDS CLARIFICATION]` or template text,
   - `tasks.md` exists without `plan.md`,

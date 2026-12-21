@@ -49,11 +49,11 @@ export function HeroBanner({
   const extra = plan.extraVsBaselineCents;
   return (
     <section className="card overflow-hidden" aria-label="Savings summary">
-      <div className="bg-gradient-to-br from-emerald-600 to-emerald-700 px-5 py-5 text-white sm:px-6">
+      <div className="hero-fill px-5 py-5 text-white sm:px-6">
         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
           <span className="tnum text-4xl font-extrabold tracking-tight sm:text-5xl">{fmtUsd(plan.totalRewardCents)}</span>
-          <span className="text-lg font-semibold text-emerald-50">Total Back</span>
-          <span className="hidden text-emerald-200 sm:inline">|</span>
+          <span className="text-lg font-semibold text-white/90">Total Back</span>
+          <span className="hidden text-white/60 sm:inline">|</span>
           <span className="tnum text-lg font-semibold">{fmtPct(plan.effectiveRateOnOrder)} Effective Return</span>
         </div>
         <div className="mt-2 flex flex-wrap gap-2 text-sm">
@@ -115,7 +115,7 @@ export function ModeToggle({
             onClick={() => onMode(r.mode)}
             disabled={!r.plan}
             className={`rounded-xl px-2 py-1.5 text-xs font-semibold transition sm:rounded-full sm:px-3 sm:text-sm ${
-              active ? "bg-white text-slate-900 shadow" : "text-slate-600 hover:text-slate-900"
+              active ? "bg-surface text-slate-900 shadow" : "text-slate-600 hover:text-slate-900"
             } disabled:opacity-40`}
           >
             {MODE_LABELS[r.mode]}
@@ -357,7 +357,7 @@ export function Playbook({ plan, verdict }: { plan: Plan; verdict: Verdict | nul
       {steps.map((s, i) => {
         const isOpen = openId === s.id;
         return (
-          <li key={s.id} className={`rounded-xl border ${done[s.id] ? "border-emerald-200 bg-emerald-50/50" : "border-slate-200 bg-white"}`}>
+          <li key={s.id} className={`rounded-xl border ${done[s.id] ? "border-emerald-200 bg-emerald-50/50" : "border-slate-200 bg-surface"}`}>
             <div className="flex items-center gap-3 px-3 py-2.5">
               <input
                 type="checkbox"
@@ -372,11 +372,11 @@ export function Playbook({ plan, verdict }: { plan: Plan; verdict: Verdict | nul
                 onClick={() => setOpenId(isOpen ? null : s.id)}
                 aria-expanded={isOpen}
               >
-                <span className="mr-1.5 text-slate-400">{i + 1}.</span>
+                <span className="mr-1.5 text-slate-500">{i + 1}.</span>
                 <span className={done[s.id] ? "text-slate-500 line-through" : ""}>{s.title}</span>
                 {!!s.caution?.length && <span className="ml-2 text-xs text-amber-700">⚠ {s.caution.length}</span>}
               </button>
-              <span className="text-xs text-slate-400">{isOpen ? "▲" : "▼"}</span>
+              <span className="text-xs text-slate-500" aria-hidden>{isOpen ? "▲" : "▼"}</span>
             </div>
             {isOpen && (
               <div className="space-y-2 border-t border-slate-100 px-3 py-3 pl-10 text-sm text-slate-700">
