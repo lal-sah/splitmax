@@ -61,7 +61,7 @@ export default function WalletEditor({
         const isOpen = open === w.uid;
         const cap = tpl.cappedBonus;
         return (
-          <div key={w.uid} className={`rounded-xl border ${w.enabled ? "border-slate-200 bg-white" : "border-dashed border-slate-300 bg-slate-50"}`}>
+          <div key={w.uid} className={`rounded-xl border ${w.enabled ? "border-slate-200 bg-surface" : "border-dashed border-slate-300 bg-slate-50"}`}>
             <div className="flex items-center gap-2 px-3 py-2">
               <input
                 type="checkbox"

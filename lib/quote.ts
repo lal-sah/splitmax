@@ -3,12 +3,15 @@ import { buildPlans } from "./planService";
 import { CARD_TEMPLATES } from "./rules/cards";
 import { MERCHANTS } from "./rules/merchants";
 import type { aiAudit } from "./gatekeeper";
+import { orderTotals } from "./totals";
 import type { Item, ItemType, PlanInput, PlanResult, Quote, QuoteRequest } from "./types";
 
 /*
  * Spec 002: turn an itemized order into a spec-001 plan input, and summarize the
  * best plan as a quote that reveals savings but no plan details.
  */
+
+export { orderTotals };
 
 export const COMMISSION_RATE = 0.2;
 /** Stripe's minimum USD charge; smaller commissions unlock for free. */
@@ -21,13 +24,6 @@ export const RULES_VERSION = createHash("sha256")
   .update(JSON.stringify({ CARD_TEMPLATES, MERCHANTS }))
   .digest("hex")
   .slice(0, 12);
-
-export function orderTotals(items: Item[], taxRatePct: number) {
-  const preTaxSubtotalCents = items.reduce((s, i) => s + i.priceCents, 0);
-  // Rate has at most 3 decimals: scale to integers to avoid float error.
-  const taxCents = Math.round((preTaxSubtotalCents * Math.round(taxRatePct * 1000)) / 100_000);
-  return { preTaxSubtotalCents, taxCents, orderTotalCents: preTaxSubtotalCents + taxCents };
-}
 
 export function deriveItemType(items: Item[]): ItemType {
   if (items.some((i) => i.category === "appliance_with_installation")) return "appliance_with_installation";

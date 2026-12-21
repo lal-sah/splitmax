@@ -80,5 +80,5 @@ playwright.config.ts        # NEW
 
 | Addition | Why needed | Simpler alternative rejected because |
 |---|---|---|
-| `@playwright/test`, `@axe-core/playwright` (dev only) | FR-010 / SC-002 / SC-003 require automated accessibility and layout checks in a real browser | Unit tests can't check contrast, focus, layout or the payment-return flow |
+| `@playwright/test`, `@axe-core/playwright`, `playwright-core` (dev only; core pinned to match so axe and the runner share one copy) | FR-010 / SC-002 / SC-003 require automated accessibility and layout checks in a real browser | Unit tests can't check contrast, focus, layout or the payment-return flow |
 | CI e2e job (installs Chromium) | Run those checks on every PR | Manual checks get skipped |

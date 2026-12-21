@@ -1,25 +1,5 @@
-import QuoteFlow from "@/components/QuoteFlow";
+import FlowApp from "@/components/flow/FlowApp";
 
 export default function Home() {
-  return (
-    <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:py-10">
-      <header className="mb-6 flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
-            Split<span className="text-emerald-600">Max</span>
-          </h1>
-          <p className="mt-1 text-sm text-slate-600">
-            Tell us what you&apos;re buying and which cards you have. We&apos;ll find the split that earns the most cash back.
-          </p>
-        </div>
-      </header>
-      <QuoteFlow />
-      <footer className="mt-10 border-t border-slate-200 pt-4 text-xs leading-relaxed text-slate-500">
-        Estimates only, not financial advice. Card terms, categories, caps and merchant checkout rules change often, and
-        many of the rules in SplitMax haven&apos;t been verified against current terms. Check your card&apos;s terms and
-        the merchant&apos;s checkout before you buy. SplitMax never asks for card numbers: your card choices
-        stay in this browser.
-      </footer>
-    </main>
-  );
+  return <FlowApp />;
 }

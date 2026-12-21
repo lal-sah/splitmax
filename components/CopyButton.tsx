@@ -18,10 +18,9 @@ export default function CopyButton({ value, label }: { value: string; label?: st
       }}
       className="tnum inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-2 py-0.5 font-mono text-xs font-semibold text-emerald-800 hover:bg-emerald-100"
       title="Copy amount"
-      aria-label={`Copy ${label ?? value}`}
     >
       {label ?? value}
-      <span className="font-sans text-[10px] font-medium text-emerald-600">{done ? "Copied" : "Copy"}</span>
+      <span className="font-sans text-[0.6875rem] font-medium text-emerald-800" aria-live="polite">{done ? "Copied" : "Copy"}</span>
     </button>
   );
 }

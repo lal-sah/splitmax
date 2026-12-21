@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-21
 
-**Status**: Draft
+**Status**: Implemented
 
 **Input**: User description: "I want a workflow. On screen 1 ask user to enter what items they are buying. On screen 2 ask user to select which credit cards they have. On screen 3 will be savings. Use apple-ui skill. Always use SDD (spec driven development)."
 
@@ -78,16 +78,19 @@ From the savings screen the customer pays the fee (or unlocks free) and lands on
 
 ### Functional Requirements
 
-- **FR-001**: The flow MUST have four ordered input steps (Store & tax, Items, Cards, Savings) plus a post-payment Plan screen, with only one shown at a time.
-- **FR-002**: Each step MUST show a progress indicator ("Step N of 4"), a large title phrased as a question, and Back (except step 1) and Continue actions.
-- **FR-003**: Continue MUST be disabled until the step is valid, and the reason MUST be shown: store chosen and tax 0–15% (step 1); 1–50 items each with description and price above $0 (step 2); at least one card (step 3).
-- **FR-004**: Answers MUST persist in the browser across steps and reloads; the current step MUST be restored on reload, clamped to the first incomplete step.
-- **FR-005**: The browser back and forward buttons MUST move between steps.
-- **FR-006**: Completed steps MUST be reachable directly from the progress indicator; incomplete later steps MUST NOT.
-- **FR-007**: Step 4 MUST fetch the quote automatically on entry and whenever answers changed since the last quote, using spec 002's quote endpoint unchanged.
-- **FR-008**: Payment, unlock, free unlock and cancel handling MUST behave as in spec 002; after unlock, the Plan screen MUST be shown and survive reloads.
-- **FR-009**: "Start a new purchase" MUST clear store, items, tax and quote but keep the selected cards and their updated caps.
-- **FR-010**: Screens MUST follow the design rules below and pass automated accessibility checks (no critical axe violations) at 390 px and 1280 px wide.
+Tests are in `tests/flow.test.ts` (F) and `e2e/flow.spec.ts` (E).
+
+
+- **FR-001**: The flow MUST have four ordered input steps (Store & tax, Items, Cards, Savings) plus a post-payment Plan screen, with only one shown at a time. *(F: "has four ordered input steps"; E: "walks through four screens")*
+- **FR-002**: Each step MUST show a progress indicator ("Step N of 4"), a large title phrased as a question, and Back (except step 1) and Continue actions. *(E: "walks through four screens")*
+- **FR-003**: Continue MUST be disabled until the step is valid, and the reason MUST be shown: store chosen and tax 0–15% (step 1); 1–50 items each with description and price above $0 (step 2); at least one card (step 3). *(F: "validates the store/items/cards step"; E: disabled Continue with reason)*
+- **FR-004**: Answers MUST persist in the browser across steps and reloads; the current step MUST be restored on reload, clamped to the first incomplete step. *(F: "clamps"; E: "Back, browser back and reload keep answers")*
+- **FR-005**: The browser back and forward buttons MUST move between steps. *(E: "Back, browser back and reload keep answers")*
+- **FR-006**: Completed steps MUST be reachable directly from the progress indicator; incomplete later steps MUST NOT. *(F: "allows jumping only to reachable steps"; E: Savings disabled before cards)*
+- **FR-007**: Step 4 MUST fetch the quote automatically on entry and whenever answers changed since the last quote, using spec 002's quote endpoint unchanged. *(E: "changing an earlier answer refreshes the quote")*
+- **FR-008**: Payment, unlock, free unlock and cancel handling MUST behave as in spec 002; after unlock, the Plan screen MUST be shown and survive reloads. *(E: pay → Your plan, survives reload; spec 002 P tests unchanged)*
+- **FR-009**: "Start a new purchase" MUST clear store, items, tax and quote but keep the selected cards and their updated caps. *(F: "starting over keeps cards"; E: cards kept after "Start a new purchase")*
+- **FR-010**: Screens MUST follow the design rules below and pass automated accessibility checks (no critical axe violations) at 390 px and 1280 px wide. *(E: "no serious accessibility issues", "no horizontal scrolling")*
 
 ### Design rules (Apple Human Interface Guidelines, applied to the web)
 

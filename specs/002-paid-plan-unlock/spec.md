@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-21
 
-**Status**: Implemented
+**Status**: Implemented (screens replaced by [spec 003](../003-guided-checkout-flow/spec.md); APIs unchanged)
 
 **Input**: User description: "Add feature where customer will enter what they buying, where they are buying from, what's the total for each item, customer sales tax rate, customer will select what credit cards they have. Then maximize customer cash back from the purchase. show customer total savings amount, charge 20% commission off the savings amount. once the customer pays the commission then show the customer the step by step plan to make purchase."
 
