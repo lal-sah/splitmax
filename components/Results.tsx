@@ -37,7 +37,15 @@ export function VerdictChip({ verdict }: { verdict: Verdict }) {
 
 /* ---------------- Tier 1: Hero ---------------- */
 
-export function HeroBanner({ plan, baselineRate }: { plan: Plan; baselineRate: number }) {
+export function HeroBanner({
+  plan,
+  baselineRate,
+  commissionPaidCents,
+}: {
+  plan: Plan;
+  baselineRate: number;
+  commissionPaidCents?: number;
+}) {
   const extra = plan.extraVsBaselineCents;
   return (
     <section className="card overflow-hidden" aria-label="Savings summary">
@@ -54,6 +62,11 @@ export function HeroBanner({ plan, baselineRate }: { plan: Plan; baselineRate: n
             {fmtUsd(Math.abs(extra))} vs. a single {baselineRate}% card
           </span>
           <span className="rounded-full bg-white/15 px-3 py-1">{plan.effort.label}</span>
+          {commissionPaidCents !== undefined && (
+            <span className="tnum rounded-full bg-white/15 px-3 py-1">
+              Fee paid {fmtUsd(commissionPaidCents)} · you keep +{fmtUsd(Math.max(0, extra) - commissionPaidCents)}
+            </span>
+          )}
         </div>
       </div>
       <div className="flex flex-wrap gap-x-6 gap-y-1 px-5 py-3 text-xs text-slate-600 sm:px-6">

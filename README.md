@@ -26,7 +26,10 @@ npm run dev
 
 Open http://localhost:3000. The app works without any API key. Only the built-in rule checks run until you add one.
 
-To turn on the AI check, copy `.env.example` to `.env.local` and set `GEMINI_API_KEY` (get a key at Google AI Studio).
+Copy `.env.example` to `.env.local` to configure the optional keys:
+
+- `GEMINI_API_KEY`: turns on the AI check (get a key at Google AI Studio).
+- `STRIPE_SECRET_KEY`: collects the commission. Without it, `npm run dev` **simulates** payment so you can try the whole flow; a production build refuses checkout instead.
 
 Run the tests and the spec check:
 
@@ -42,14 +45,33 @@ npm run spec:check
 
 1. Push this repository to GitHub.
 2. At vercel.com, choose **Add New → Project** and import the repository. Vercel detects Next.js automatically.
-3. Under **Environment Variables**, add `GEMINI_API_KEY` (optional) and, if you like, `GEMINI_MODEL` (default `gemini-2.5-flash-lite`).
+3. Under **Environment Variables**, add:
+   - `STRIPE_SECRET_KEY`: **required** to take payments. Use `sk_test_…` first, then switch to `sk_live_…` once you've tested.
+   - `APP_URL`: your site's address, e.g. `https://splitmax.vercel.app`. Stripe sends customers back here.
+   - `GEMINI_API_KEY` (optional) and `GEMINI_MODEL` (default `gemini-2.5-flash-lite`).
 4. Click **Deploy**. Every push to `main` redeploys.
+
+## Pricing: how SplitMax charges (spec 002)
+
+1. The customer lists their items (description, type, pre-tax price), the store, their sales tax rate and the cards they have.
+2. SplitMax shows a **quote**: total cash back, the extra compared with a plain 2% card, a **fee of 20% of that extra**, and what they keep. It also shows which cards the plan uses, but no amounts or steps.
+3. The customer pays the fee on Stripe's hosted checkout page. SplitMax never sees card details.
+4. Back on SplitMax, the server confirms the payment with Stripe and checks that it was for exactly these inputs. Only then does it send the full plan: amounts per card, gift cards and step-by-step instructions.
+
+Fees under $0.50 (Stripe's minimum) are waived, and the plan unlocks for free. In the Costco example the fee is $69.01 and the customer keeps $276.03.
+
+### Stripe setup
+
+1. Create a Stripe account. In test mode, copy the secret key (`sk_test_…`) from Developers → API keys.
+2. Put it in `.env.local` (local) or Vercel's environment variables, and set `APP_URL`.
+3. Pay with test card `4242 4242 4242 4242`, any future expiry date and any CVC.
+4. Payments appear in Stripe's dashboard, with the order's fingerprint and rules version in the metadata. Handle refunds there.
 
 ## How it works
 
 ```
-Browser (wallet saved in localStorage)
-   │  POST /api/plan
+Browser (form + unlock receipt in localStorage)
+   │  POST /api/quote → savings only   POST /api/checkout → Stripe   POST /api/unlock → full plan after verified payment
    ▼
 Deterministic solver ──► Rule audit ──► AI gatekeeper (Gemini) ──► 3 plans + verdicts
    ▲                                          │
@@ -72,7 +94,7 @@ Deterministic solver ──► Rule audit ──► AI gatekeeper (Gemini) ─�
 SplitMax uses [GitHub Spec Kit](https://github.com/github/spec-kit) (v1.5.1). Every feature starts as a written spec before any code.
 
 - **Constitution**: `.specify/memory/constitution.md` holds the project's non-negotiable rules (deterministic cents math, AI advisory only, rules carry `lastVerified`, the benchmark test always passes, honest savings UX, no card numbers).
-- **Specs**: `specs/NNN-feature-name/` holds `spec.md` (user stories, acceptance scenarios, FR-### requirements), `plan.md` (design and Constitution Check) and `tasks.md`. `specs/001-split-optimizer/` documents the current app, and each requirement points to the test that covers it.
+- **Specs**: `specs/NNN-feature-name/` holds `spec.md` (user stories, acceptance scenarios, FR-### requirements), `plan.md` (design and Constitution Check) and `tasks.md`. `specs/001-split-optimizer/` documents the optimizer, and `specs/002-paid-plan-unlock/` documents the paid quote flow. Each requirement points to the test that covers it.
 - **Workflow** in Claude Code (skills in `.claude/skills/`): `/speckit-specify <what you want>` → `/speckit-clarify` → `/speckit-plan` → `/speckit-tasks` → `/speckit-implement`. `/speckit-analyze` checks that the spec, plan and tasks agree.
 - **CI** (`.github/workflows/ci.yml`) runs on every push and pull request: `npm run spec:check`, type-check, tests and build. The spec check fails if:
   - the constitution has unfilled placeholders,
@@ -91,6 +113,7 @@ Your constitution and specs are kept, but review the diff before committing.
 
 ## Before a public launch
 
+- **Legal.** Add terms of service and a refund policy before taking live payments, and check whether charging a fee for financial-product recommendations needs disclosures where you operate.
 - **Verify the rules.** Check the Costco.com accepted networks, Shop Card denominations and per-order limits, whether Shop Cards can be partly applied, the BofA "Member ×1.10" tier, and every merchant marked "unverified". Then set `lastVerified`.
-- **Rate limiting.** The per-IP limit in `app/api/plan/route.ts` is per server instance. On Vercel, use a shared store (e.g. Upstash) if you expect abuse.
+- **Rate limiting.** The per-IP limit in `lib/rateLimit.ts` is per server instance. On Vercel, use a shared store (e.g. Upstash) if you expect abuse.
 - **Phase 3** (accounts, saved wallets across devices, cap tracking history) will need Supabase. Today the wallet lives in the browser and "Mark purchase complete" updates it there.

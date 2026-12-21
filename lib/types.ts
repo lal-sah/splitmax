@@ -211,3 +211,45 @@ export interface PlanResult {
   verdict: Verdict | null;
   infeasibleReason?: string;
 }
+
+/* ---------------- Feature 002: itemized quote & paid unlock ---------------- */
+
+export interface Item {
+  description: string;
+  category: ItemType;
+  priceCents: number;
+}
+
+export interface QuoteRequest {
+  merchantId: string;
+  items: Item[];
+  taxRatePct: number;
+  wallet: WalletCard[];
+  membership: { enabled: boolean; remainingCapCents?: number };
+  countSignupBonus: boolean;
+}
+
+/** What the customer sees before paying. Never contains per-card amounts or steps. */
+export interface Quote {
+  fingerprint: string;
+  preTaxSubtotalCents: number;
+  taxCents: number;
+  orderTotalCents: number;
+  totalRewardCents: number;
+  baselineRewardCents: number;
+  extraVsBaselineCents: number;
+  oneTimeBonusCents: number;
+  commissionCents: number;
+  netSavingsCents: number;
+  free: boolean;
+  cardsUsed: string[];
+  effortLabel: string;
+  status: VerdictStatus | null;
+  infeasibleReason?: string;
+}
+
+export interface UnlockedPlan {
+  quote: Quote;
+  results: PlanResult[];
+  commissionPaidCents: number;
+}

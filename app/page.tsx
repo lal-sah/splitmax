@@ -1,4 +1,4 @@
-import Calculator from "@/components/Calculator";
+import QuoteFlow from "@/components/QuoteFlow";
 
 export default function Home() {
   return (
@@ -9,15 +9,15 @@ export default function Home() {
             Split<span className="text-emerald-600">Max</span>
           </h1>
           <p className="mt-1 text-sm text-slate-600">
-            Split one checkout across your cards and gift cards to beat bonus caps and earn the most cash back.
+            Tell us what you&apos;re buying and which cards you have. We&apos;ll find the split that earns the most cash back.
           </p>
         </div>
       </header>
-      <Calculator />
+      <QuoteFlow />
       <footer className="mt-10 border-t border-slate-200 pt-4 text-xs leading-relaxed text-slate-500">
         Estimates only, not financial advice. Card terms, categories, caps and merchant checkout rules change often, and
         many of the rules in SplitMax haven&apos;t been verified against current terms. Check your card&apos;s terms and
-        the merchant&apos;s checkout before you buy. SplitMax doesn&apos;t store your card numbers: your wallet settings
+        the merchant&apos;s checkout before you buy. SplitMax never asks for card numbers: your card choices
         stay in this browser.
       </footer>
     </main>
