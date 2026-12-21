@@ -38,9 +38,11 @@ export function newWalletCard(templateId: string): WalletCard {
 export default function WalletEditor({
   wallet,
   onChange,
+  hideAdd = false,
 }: {
   wallet: WalletCard[];
   onChange: (w: WalletCard[]) => void;
+  hideAdd?: boolean;
 }) {
   const [open, setOpen] = useState<string | null>(null);
   const [adding, setAdding] = useState(CARD_TEMPLATES[0].id);
@@ -209,6 +211,7 @@ export default function WalletEditor({
         );
       })}
 
+      {!hideAdd && (
       <div className="flex gap-2 pt-1">
         <select className="input" value={adding} onChange={(e) => setAdding(e.target.value)} aria-label="Card to add">
           {CARD_TEMPLATES.map((t) => (
@@ -229,6 +232,7 @@ export default function WalletEditor({
           Add card
         </button>
       </div>
+      )}
     </div>
   );
 }

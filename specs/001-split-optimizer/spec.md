@@ -6,6 +6,8 @@
 
 **Status**: Implemented
 
+**Superseded in part by**: [spec 002](../002-paid-plan-unlock/spec.md). The free calculator UI and `POST /api/plan` (FR-016, FR-017, and the warranty toggle from FR-010) were replaced by the itemized quote and paid unlock flow. The solver, audit and AI gatekeeper requirements still apply.
+
 **Input**: User description: "SplitMax — Multi-Card Checkout Split Optimizer. Project Blueprint, UX Architecture, AI Validation Layer & Build Plan" (Phases 1–2: core solver, rule schema, three-tier calculator UI, AI gatekeeper). Baseline spec written after implementation to bring the existing app under spec-driven development.
 
 ## User Scenarios & Testing *(mandatory)*

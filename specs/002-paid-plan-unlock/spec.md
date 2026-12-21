@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-21
 
-**Status**: Draft
+**Status**: Implemented
 
 **Input**: User description: "Add feature where customer will enter what they buying, where they are buying from, what's the total for each item, customer sales tax rate, customer will select what credit cards they have. Then maximize customer cash back from the purchase. show customer total savings amount, charge 20% commission off the savings amount. once the customer pays the commission then show the customer the step by step plan to make purchase."
 
@@ -82,21 +82,24 @@ After unlocking, the customer sees the savings banner, the charge summary with t
 
 ### Functional Requirements
 
-- **FR-001**: Customers MUST be able to enter 1–50 items, each with a description (1–80 characters), a category (general merchandise, appliance with installation, electronics, furniture, groceries) and a pre-tax price.
-- **FR-002**: Customers MUST choose the store from the supported merchant list.
-- **FR-003**: Customers MUST enter a sales tax rate from 0% to 15%; the order total MUST be the pre-tax subtotal × (1 + rate), rounded to the cent.
-- **FR-004**: Customers MUST be able to select the cards they own from the card catalog and adjust each card's details (category, cap left, tier, welcome-bonus progress), as in spec 001.
-- **FR-005**: The plan's item type for validation MUST be derived from the items: appliance with installation if any item has it; otherwise the first non-general category; otherwise general.
-- **FR-006**: System MUST compute the best (3-Card Max) plan with the spec-001 solver and report total cash back, extra vs. a 2% card, commission = 20% of max(0, extra) rounded to the cent, and net savings = extra − commission.
-- **FR-007**: The quote response MUST NOT include per-card charges, applied amounts, gift card denominations, gift card order counts per card, or playbook steps. It MAY include card names used, totals, effort label and validation status.
-- **FR-008**: System MUST fingerprint each quote from the normalized inputs, and the payment MUST be tied to that fingerprint and commission amount (the rules version is recorded with the payment for support).
-- **FR-009**: System MUST create a hosted payment session for exactly the commission and return the customer to SplitMax after payment or cancellation.
-- **FR-010**: System MUST unlock the full plan only when (a) the payment session is paid, belongs to SplitMax, matches the fingerprint of the submitted inputs and the quoted commission, or (b) the recomputed commission is under $0.50.
-- **FR-011**: The unlocked response MUST contain the full spec-001 results (all three modes with verdicts) plus the commission paid.
-- **FR-012**: The customer's inputs and unlock receipt MUST persist in the browser so a reload keeps the plan unlocked on the same device.
-- **FR-013**: The payment secret key MUST stay on the server; without it, production MUST refuse checkout and development MAY simulate payment.
-- **FR-014**: The pre-payment screen MUST explain the price ("20% of the extra cash back vs. a 2% card") and that results are estimates.
-- **FR-015**: The old endpoint that returned full plans without payment MUST be removed.
+Tests are in `tests/quote.test.ts` (Q) and `tests/payments.test.ts` (P).
+
+
+- **FR-001**: Customers MUST be able to enter 1–50 items, each with a description (1–80 characters), a category (general merchandise, appliance with installation, electronics, furniture, groceries) and a pre-tax price. *(Q: "validation"; manual: items editor)*
+- **FR-002**: Customers MUST choose the store from the supported merchant list. *(manual: store picker; P: checkout uses merchant name)*
+- **FR-003**: Customers MUST enter a sales tax rate from 0% to 15%; the order total MUST be the pre-tax subtotal × (1 + rate), rounded to the cent. *(Q: "order totals", "validation")*
+- **FR-004**: Customers MUST be able to select the cards they own from the card catalog and adjust each card's details (category, cap left, tier, welcome-bonus progress), as in spec 001. *(manual: card picker + details)*
+- **FR-005**: The plan's item type for validation MUST be derived from the items: appliance with installation if any item has it; otherwise the first non-general category; otherwise general. *(Q: "item type")*
+- **FR-006**: System MUST compute the best (3-Card Max) plan with the spec-001 solver and report total cash back, extra vs. a 2% card, commission = 20% of max(0, extra) rounded to the cent, and net savings = extra − commission. *(Q: "commission", "Costco itemized quote")*
+- **FR-007**: The quote response MUST NOT include per-card charges, applied amounts, gift card denominations, gift card order counts per card, or playbook steps. It MAY include card names used, totals, effort label and validation status. *(Q: "never includes plan details"; P: refusals contain no plan)*
+- **FR-008**: System MUST fingerprint each quote from the normalized inputs, and the payment MUST be tied to that fingerprint and commission amount (the rules version is recorded with the payment for support). *(Q: "fingerprint"; P: "creates a Stripe Checkout Session")*
+- **FR-009**: System MUST create a hosted payment session for exactly the commission and return the customer to SplitMax after payment or cancellation. *(P: "checkout")*
+- **FR-010**: System MUST unlock the full plan only when (a) the payment session is paid, belongs to SplitMax, matches the fingerprint of the submitted inputs and the quoted commission, or (b) the recomputed commission is under $0.50. *(P: "unlock")*
+- **FR-011**: The unlocked response MUST contain the full spec-001 results (all three modes with verdicts) plus the commission paid. *(P: "unlocks the full plan for a paid, matching session")*
+- **FR-012**: The customer's inputs and unlock receipt MUST persist in the browser so a reload keeps the plan unlocked on the same device. *(manual: reload stays unlocked (browser check))*
+- **FR-013**: The payment secret key MUST stay on the server; without it, production MUST refuse checkout and development MAY simulate payment. *(P: "refuses checkout in production without a Stripe key", "simulates payment in development")*
+- **FR-014**: The pre-payment screen MUST explain the price ("20% of the extra cash back vs. a 2% card") and that results are estimates. *(manual: quote card copy)*
+- **FR-015**: The old endpoint that returned full plans without payment MUST be removed. *(Q: "old free endpoint")*
 
 ### Key Entities
 
