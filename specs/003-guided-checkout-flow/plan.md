@@ -76,9 +76,20 @@ playwright.config.ts        # NEW
 
 **Structure Decision**: Pure logic in `lib/flow.ts`; each screen is a small component rendered by `FlowApp`.
 
+## UI/UX Pro Max quality pass
+
+The skill's rules are applied as a checklist on top of the Apple design, without restyling:
+
+- **Validation**: `fieldErrors(step, answers)` in `lib/flow.ts` returns `{ fieldId: message }` in screen order. `FlowApp` keeps a set of touched field ids (added on blur) and a per-step "Continue tapped" flag. A field's error shows when either is set, and disappears when the value becomes valid. Continue focuses the first invalid field (`document.getElementById`).
+- **Feedback & motion**: `active:` highlight on rows, `active:scale-[0.98]` on the primary button (transform only, no layout shift), `cursor: pointer`, `touch-action: manipulation`. Direction-aware keyframes (`slide-from-right` / `slide-from-left`, 240 ms, decelerate); reduced motion removes the slide.
+- **Focus not obscured**: `scroll-padding-top/bottom` on `html` matching the sticky bar heights.
+- **Destructive actions**: native `<dialog>` (focus trap, Escape) for "Start a new purchase"; an Undo bar for item removal.
+- **Timeouts**: `lib/http.ts` `postJson` with `AbortSignal.timeout(15_000)` and a friendly message.
+
 ## Complexity Tracking
 
 | Addition | Why needed | Simpler alternative rejected because |
 |---|---|---|
 | `@playwright/test`, `@axe-core/playwright`, `playwright-core` (dev only; core pinned to match so axe and the runner share one copy) | FR-010 / SC-002 / SC-003 require automated accessibility and layout checks in a real browser | Unit tests can't check contrast, focus, layout or the payment-return flow |
+| UI/UX Pro Max skill in `.claude/skills/` (4 MB, MIT) | The user asked to use it; future sessions need its rules | Its rules alone could be copied, but the user chose to commit the full skill |
 | CI e2e job (installs Chromium) | Run those checks on every PR | Manual checks get skipped |

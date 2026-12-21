@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-21
 
-**Status**: Implemented
+**Status**: Draft
 
 **Input**: User description: "I want a workflow. On screen 1 ask user to enter what items they are buying. On screen 2 ask user to select which credit cards they have. On screen 3 will be savings. Use apple-ui skill. Always use SDD (spec driven development)."
 
@@ -15,6 +15,11 @@
 - Q: Where do the store and sales tax rate go? → A: On their **own first screen**. The flow is: 1 Store & tax → 2 Items → 3 Cards → 4 Savings, then a "Your plan" screen after payment.
 - Q: How does this relate to the unmerged paid-quote feature (spec 002)? → A: It is **stacked** on spec 002's branch and reuses its quote, payment and unlock endpoints unchanged. This feature changes only the customer-facing screens.
 - Q: Which design guidance do the screens follow? → A: No "apple-ui" / "apple-design" skill exists in the user's account or this project; the user chose to **follow Apple's Human Interface Guidelines directly**, captured as the design rules below.
+
+### Session 2026-12-21 (UI/UX Pro Max review)
+
+- Q: Apply the UI/UX Pro Max skill? → A: Yes, as a **quality pass that keeps the Apple look** (no restyle). The skill is committed under `.claude/skills/ui-ux-pro-max/` and its rules (`references/quick-reference.md`, `references/pro-rules.md`) are the checklist.
+- Q: Continue disabled until complete (original FR-003) vs. the skill's "submit-not-pre-disabled"? → A: **Follow the skill**: Continue stays tappable; tapping it with something missing shows an error next to each problem field and moves focus to the first one.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -83,7 +88,7 @@ Tests are in `tests/flow.test.ts` (F) and `e2e/flow.spec.ts` (E).
 
 - **FR-001**: The flow MUST have four ordered input steps (Store & tax, Items, Cards, Savings) plus a post-payment Plan screen, with only one shown at a time. *(F: "has four ordered input steps"; E: "walks through four screens")*
 - **FR-002**: Each step MUST show a progress indicator ("Step N of 4"), a large title phrased as a question, and Back (except step 1) and Continue actions. *(E: "walks through four screens")*
-- **FR-003**: Continue MUST be disabled until the step is valid, and the reason MUST be shown: store chosen and tax 0–15% (step 1); 1–50 items each with description and price above $0 (step 2); at least one card (step 3). *(F: "validates the store/items/cards step"; E: disabled Continue with reason)*
+- **FR-003**: Continue MUST stay enabled (except while a request is in flight). Tapping it on an incomplete step MUST keep the customer on the step, show a specific error next to each problem field (store chosen; tax 0–15% with ≤ 3 decimals; 1–50 items each with a description and price above $0; at least one card), and move focus to the first one. A field's error MUST NOT appear before the customer has left that field or tapped Continue, and MUST disappear as soon as the value is fixed. *(F: "field errors"; E: "Continue on an incomplete step shows errors")*
 - **FR-004**: Answers MUST persist in the browser across steps and reloads; the current step MUST be restored on reload, clamped to the first incomplete step. *(F: "clamps"; E: "Back, browser back and reload keep answers")*
 - **FR-005**: The browser back and forward buttons MUST move between steps. *(E: "Back, browser back and reload keep answers")*
 - **FR-006**: Completed steps MUST be reachable directly from the progress indicator; incomplete later steps MUST NOT. *(F: "allows jumping only to reachable steps"; E: Savings disabled before cards)*
@@ -91,6 +96,13 @@ Tests are in `tests/flow.test.ts` (F) and `e2e/flow.spec.ts` (E).
 - **FR-008**: Payment, unlock, free unlock and cancel handling MUST behave as in spec 002; after unlock, the Plan screen MUST be shown and survive reloads. *(E: pay → Your plan, survives reload; spec 002 P tests unchanged)*
 - **FR-009**: "Start a new purchase" MUST clear store, items, tax and quote but keep the selected cards and their updated caps. *(F: "starting over keeps cards"; E: cards kept after "Start a new purchase")*
 - **FR-010**: Screens MUST follow the design rules below and pass automated accessibility checks (no critical axe violations) at 390 px and 1280 px wide. *(E: "no serious accessibility issues", "no horizontal scrolling")*
+
+- **FR-011**: Errors MUST be shown with text and an icon, never color alone, and be tied to their field (`aria-invalid`, `aria-describedby`). *(E: "Continue on an incomplete step shows errors")*
+- **FR-012**: Every tappable control MUST show pressed feedback (highlight or slight scale) without shifting layout, and use a pointer cursor. *(manual: visual check)*
+- **FR-013**: Screen changes MUST follow direction: forward screens slide in from the right, going back slides in from the left; with reduced motion there is no slide. *(manual: visual check)*
+- **FR-014**: The sticky top and bottom bars MUST NOT cover the control that has keyboard focus. *(E: "focused fields stay visible")*
+- **FR-015**: Removing an item MUST offer Undo; "Start a new purchase" MUST ask for confirmation first, because it removes the unlocked plan from this browser. *(E: "undo remove", "walks through four screens")*
+- **FR-016**: A quote request that takes longer than 15 seconds MUST stop and show a message with Try again. *(F: "postJson times out")*
 
 ### Design rules (Apple Human Interface Guidelines, applied to the web)
 
@@ -100,6 +112,7 @@ Tests are in `tests/flow.test.ts` (F) and `e2e/flow.spec.ts` (E).
 - Tap targets ≥ 44 × 44 px; visible focus rings; full keyboard operation.
 - One accent color used consistently for interactive elements; semantic colors for success/warning/error.
 - Light and dark appearance following the system setting; transitions respect "reduce motion".
+- UI/UX Pro Max checklist (`.claude/skills/ui-ux-pro-max/references/`): errors beside fields with an icon, pressed states, directional transitions, focus never hidden by sticky bars, balanced title wrapping, confirmation before destructive actions, undo for removals, request timeouts with retry.
 
 ### Key Entities
 
