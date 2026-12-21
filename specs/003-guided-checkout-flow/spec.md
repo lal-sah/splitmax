@@ -14,7 +14,7 @@
 
 - Q: Where do the store and sales tax rate go? → A: On their **own first screen**. The flow is: 1 Store & tax → 2 Items → 3 Cards → 4 Savings, then a "Your plan" screen after payment.
 - Q: How does this relate to the unmerged paid-quote feature (spec 002)? → A: It is **stacked** on spec 002's branch and reuses its quote, payment and unlock endpoints unchanged. This feature changes only the customer-facing screens.
-- Q: Which design guidance do the screens follow? → A: [NEEDS CLARIFICATION: The user named an "apple-ui" / "apple-design" skill, but no skill by either name exists in their account or this project. Follow Apple's Human Interface Guidelines directly (rules below), or wait for the skill?]
+- Q: Which design guidance do the screens follow? → A: No "apple-ui" / "apple-design" skill exists in the user's account or this project; the user chose to **follow Apple's Human Interface Guidelines directly**, captured as the design rules below.
 
 ## User Scenarios & Testing *(mandatory)*
 
