@@ -24,8 +24,11 @@ export default function Shell({
   canJump,
   primary,
   hint,
+  direction = "none",
   children,
 }: {
+  /** Which way the customer moved, for the screen transition. */
+  direction?: "forward" | "back" | "none";
   step: StepId | "plan";
   title: string;
   subtitle?: ReactNode;
@@ -54,10 +57,10 @@ export default function Shell({
   return (
     <div className="flex min-h-dvh flex-col">
       <header className="sticky top-0 z-20 border-b border-separator bg-grouped/85 pt-[env(safe-area-inset-top)] backdrop-blur-xl">
-        <nav aria-label="Flow" className="mx-auto grid h-11 max-w-2xl grid-cols-[1fr_auto_1fr] items-center px-2">
+        <nav aria-label="Flow" className="mx-auto grid min-h-11 max-w-2xl grid-cols-[1fr_auto_1fr] items-center px-2">
           <div>
             {back && (
-              <button type="button" onClick={back.onClick} className="inline-flex min-h-11 items-center gap-1 rounded-lg px-2 text-tint">
+              <button type="button" onClick={back.onClick} className="inline-flex min-h-11 items-center gap-1 rounded-lg px-2 text-tint transition-opacity active:opacity-50">
                 <Chevron />
                 <span>{back.label}</span>
               </button>
@@ -66,11 +69,11 @@ export default function Shell({
           <p className="text-[1.0625rem] font-semibold">
             Split<span className="text-tint">Max</span>
           </p>
-          <p className="pr-2 text-right text-[0.8125rem] text-secondary">{index >= 0 ? `Step ${index + 1} of ${STEPS.length}` : ""}</p>
+          <div aria-hidden />
         </nav>
       </header>
 
-      <main className="mx-auto w-full max-w-2xl flex-1 px-4 pb-8">
+      <main className="mx-auto w-full max-w-2xl flex-1 overflow-x-clip px-4 pb-8">
         {index >= 0 && (
           <ol className="mt-2 grid grid-cols-4 gap-1.5" aria-label="Progress">
             {STEPS.map((s, i) => {
@@ -87,7 +90,7 @@ export default function Shell({
                     className="group flex min-h-11 w-full flex-col justify-center gap-1 rounded-lg disabled:cursor-default"
                   >
                     <span className={`block h-1 w-full rounded-full ${i <= index ? "bg-tint" : "bg-fill"}`} />
-                    <span className={`text-[0.75rem] ${i === index ? "font-semibold text-label" : "text-secondary"} group-enabled:group-hover:underline`}>
+                    <span className={`text-[min(0.75rem,3.2vw)] leading-tight whitespace-nowrap ${i === index ? "font-semibold text-label" : "text-secondary"} group-enabled:group-hover:underline`}>
                       {s.short}
                     </span>
                   </button>
@@ -97,8 +100,13 @@ export default function Shell({
           </ol>
         )}
 
-        <div key={step} className="step-in">
-          <h1 ref={h1} tabIndex={-1} className="mt-4 text-[2.125rem] font-bold leading-tight tracking-tight outline-none">
+        <div key={step} className={direction === "back" ? "slide-from-left" : direction === "forward" ? "slide-from-right" : "fade-in"}>
+          {index >= 0 && (
+            <p className="mt-4 text-[0.8125rem] font-semibold uppercase tracking-wide text-secondary">
+              Step {index + 1} of {STEPS.length}
+            </p>
+          )}
+          <h1 ref={h1} tabIndex={-1} className={`${index >= 0 ? "mt-1" : "mt-4"} text-[2.125rem] font-bold leading-tight tracking-tight text-balance outline-none`}>
             {title}
           </h1>
           {subtitle && <p className="mt-1 text-[1.0625rem] text-secondary">{subtitle}</p>}
@@ -124,7 +132,7 @@ export default function Shell({
               disabled={primary.disabled || primary.busy}
               aria-describedby={hint ? hintId : undefined}
               aria-busy={primary.busy || undefined}
-              className="flex min-h-[3.25rem] w-full items-center justify-center rounded-[0.875rem] bg-tint px-4 text-[1.0625rem] font-semibold text-on-tint transition-colors hover:bg-tint-pressed disabled:bg-fill disabled:text-secondary"
+              className="flex min-h-[3.25rem] w-full items-center justify-center rounded-[0.875rem] bg-tint px-4 text-[1.0625rem] font-semibold text-on-tint transition-[background-color,transform] duration-150 hover:bg-tint-pressed active:scale-[0.98] disabled:bg-fill disabled:text-secondary disabled:active:scale-100"
             >
               {primary.busy ? "Working…" : primary.label}
             </button>

@@ -66,7 +66,9 @@ The app asks one question per screen, in the style of Apple's Human Interface Gu
 3. **Which cards do you have?** Tap to select; card details are optional.
 4. **Your savings.** The quote, the fee and the Pay button.
 
-After payment, **Your plan** shows the step-by-step plan, and "Start a new purchase" goes back to screen 1 with your cards remembered. Back (on screen or in the browser) and reloading never lose your answers.
+After payment, **Your plan** shows the step-by-step plan, and "Start a new purchase" (after a confirmation) goes back to screen 1 with your cards remembered. Back (on screen or in the browser) and reloading never lose your answers. Continue always responds: if something's missing, the problem fields are marked and the first one is focused.
+
+The screens were checked against the [UI/UX Pro Max](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill) skill (in `.claude/skills/ui-ux-pro-max/`); the results are in `specs/003-guided-checkout-flow/checklists/ui-ux-pro-max.md`.
 
 ## Pricing: how SplitMax charges (spec 002)
 

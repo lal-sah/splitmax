@@ -7,11 +7,10 @@ import {
   STEPS,
   canJump,
   clampStep,
-  isStep,
+  fieldErrors,
   nextStep,
   prevStep,
   startOver,
-  stepProblem,
   toRequest,
   type FlowAnswers,
   type StepId,
@@ -26,6 +25,7 @@ import CardsStep from "./CardsStep";
 import SavingsStep, { type QuoteState } from "./SavingsStep";
 import PlanScreen, { type Unlocked } from "./PlanScreen";
 import { Notice } from "./ui";
+import { postJson } from "@/lib/http";
 
 /*
  * Spec 003: guided flow. Store & tax → Items → Cards → Savings → (pay) → Your plan.
@@ -39,12 +39,8 @@ const FLOW_KEY = "splitmax.flow.v3";
 const PENDING_KEY = "splitmax.pending.v2";
 const UNLOCKED_KEY = "splitmax.unlocked.v2";
 
-async function postJson<T>(url: string, body: unknown): Promise<T> {
-  const res = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
-  const json = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(json.error ?? `Request failed (${res.status})`);
-  return json as T;
-}
+const ORDER: Screen[] = ["store", "items", "cards", "savings", "plan"];
+const directionOf = (from: Screen, to: Screen) => (ORDER.indexOf(to) < ORDER.indexOf(from) ? "back" : "forward");
 
 const readJson = <T,>(key: string): T | null => {
   try {
@@ -74,11 +70,18 @@ export default function FlowApp() {
   const [unlocked, setUnlocked] = useState<Unlocked | null>(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<{ tone: "info" | "error"; text: string } | null>(null);
+  const [direction, setDirection] = useState<"forward" | "back" | "none">("none");
+  // Field errors show once a field was filled in and left, or after Continue was tapped (FR-003).
+  const [touched, setTouched] = useState<Set<string>>(() => new Set());
+  const [attempted, setAttempted] = useState<Set<StepId>>(() => new Set());
+  const confirmRef = useRef<HTMLDialogElement>(null);
+  const screenRef = useRef<Screen>("store");
 
   const answersRef = useRef(answers);
   answersRef.current = answers;
   const unlockedRef = useRef(unlocked);
   unlockedRef.current = unlocked;
+  screenRef.current = screen;
 
   const built = useMemo(() => toRequest(answers), [answers]);
   const reqJson = "req" in built ? JSON.stringify(built.req) : null;
@@ -126,6 +129,7 @@ export default function FlowApp() {
     const onPop = (e: PopStateEvent) => {
       const requested = (e.state?.step as string | undefined) ?? new URLSearchParams(window.location.search).get("step");
       const next = resolveScreen(requested, answersRef.current, !!unlockedRef.current);
+      setDirection(directionOf(screenRef.current, next));
       setScreen(next);
       if (next !== requested) setUrl(next, false);
     };
@@ -155,6 +159,7 @@ export default function FlowApp() {
   }, [loaded, screen, reqJson, retry]);
 
   const go = useCallback((to: Screen) => {
+    setDirection(directionOf(screenRef.current, to));
     setScreen(to);
     setUrl(to, true);
   }, []);
@@ -189,6 +194,9 @@ export default function FlowApp() {
   };
 
   const newPurchase = () => {
+    confirmRef.current?.close();
+    setTouched(new Set());
+    setAttempted(new Set());
     setAnswers((a) => startOver(a));
     setUnlocked(null);
     setQuote(null);
@@ -208,10 +216,34 @@ export default function FlowApp() {
         step="plan"
         title="Your plan"
         back={{ label: "Savings", onClick: () => go("savings") }}
-        primary={{ label: "Start a new purchase", onClick: newPurchase }}
+        primary={{ label: "Start a new purchase", onClick: () => confirmRef.current?.showModal() }}
+        direction={direction}
       >
         {noticeEl}
         <PlanScreen unlocked={unlocked} answers={answers} update={update} />
+        <dialog
+          ref={confirmRef}
+          aria-labelledby="confirm-h"
+          aria-describedby="confirm-d"
+          className="m-auto w-[min(22rem,calc(100vw-2rem))] rounded-2xl bg-surface p-0 text-label shadow-xl"
+        >
+          <div className="px-5 pt-5 pb-4 text-center">
+            <h2 id="confirm-h" className="text-[1.0625rem] font-semibold">
+              Start a new purchase?
+            </h2>
+            <p id="confirm-d" className="mt-1.5 text-[0.9375rem] text-secondary">
+              This order&apos;s plan will be removed from this browser. Your cards stay saved.
+            </p>
+          </div>
+          <div className="grid grid-cols-2 border-t border-separator [&>*+*]:border-l [&>*+*]:border-separator">
+            <button type="button" autoFocus onClick={() => confirmRef.current?.close()} className="min-h-12 font-semibold text-tint active:bg-fill">
+              Keep my plan
+            </button>
+            <button type="button" onClick={newPurchase} className="min-h-12 text-danger active:bg-fill">
+              Start over
+            </button>
+          </div>
+        </dialog>
       </Shell>
     );
   }
@@ -221,11 +253,13 @@ export default function FlowApp() {
   const meta = STEPS.find((s) => s.id === step)!;
   const prev = prevStep(step);
   const back = prev ? { label: STEPS.find((s) => s.id === prev)!.short, onClick: () => go(prev) } : undefined;
-  const problem = stepProblem(step, answers);
+  const allErrors = fieldErrors(step, answers);
+  const visibleErrors = Object.fromEntries(
+    Object.entries(allErrors).filter(([id]) => attempted.has(step) || touched.has(id)),
+  );
   const merchant = getMerchant(answers.merchantId);
 
   let primary: PrimaryAction;
-  let hint: string | null = problem;
   let body: React.ReactNode;
   let subtitle: React.ReactNode;
 
@@ -243,7 +277,6 @@ export default function FlowApp() {
         onChangeCards={() => go("cards")}
       />
     );
-    hint = null;
     if (alreadyUnlocked) primary = { label: "View my plan", onClick: () => go("plan") };
     else if (current && !current.infeasibleReason)
       primary = {
@@ -254,7 +287,14 @@ export default function FlowApp() {
     else primary = { label: "Unlock my plan", onClick: () => {}, disabled: true, busy };
   } else {
     const next = nextStep(step)!;
-    primary = { label: step === "cards" ? "See my savings" : "Continue", onClick: () => go(next), disabled: !!problem };
+    const onContinue = () => {
+      const first = Object.keys(allErrors)[0];
+      if (!first) return go(next);
+      setAttempted((s) => new Set(s).add(step));
+      // Wait for the errors to render, then take the customer to the first one.
+      requestAnimationFrame(() => document.getElementById(first)?.focus());
+    };
+    primary = { label: step === "cards" ? "See my savings" : "Continue", onClick: onContinue };
     subtitle =
       step === "store"
         ? "We'll use this store's gift-card and card rules."
@@ -263,11 +303,11 @@ export default function FlowApp() {
           : "Pick the credit and debit cards you have with you.";
     body =
       step === "store" ? (
-        <StoreStep answers={answers} update={update} onExample={() => (setAnswers(EXAMPLE_ANSWERS), setNotice(null))} />
+        <StoreStep answers={answers} update={update} errors={visibleErrors} onExample={() => (setAnswers(EXAMPLE_ANSWERS), setNotice(null))} />
       ) : step === "items" ? (
-        <ItemsStep answers={answers} update={update} />
+        <ItemsStep answers={answers} update={update} errors={visibleErrors} />
       ) : (
-        <CardsStep answers={answers} update={update} />
+        <CardsStep answers={answers} update={update} errors={visibleErrors} />
       );
   }
 
@@ -280,10 +320,19 @@ export default function FlowApp() {
       onJump={go}
       canJump={(s) => canJump(s, answers)}
       primary={primary}
-      hint={hint}
+      direction={direction}
     >
       {noticeEl}
-      {body}
+      <div
+        className="space-y-7"
+        onBlurCapture={(e) => {
+          // Only flag a field once something was entered and the customer moved on.
+          const t = e.target as HTMLInputElement;
+          if (t.id && t.value?.trim()) setTouched((s) => (s.has(t.id) ? s : new Set(s).add(t.id)));
+        }}
+      >
+        {body}
+      </div>
     </Shell>
   );
 }

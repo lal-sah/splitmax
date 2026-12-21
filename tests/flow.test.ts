@@ -5,6 +5,7 @@ import {
   STEPS,
   canJump,
   clampStep,
+  fieldErrors,
   firstIncomplete,
   parsePriceCents,
   parseTaxRate,
@@ -36,7 +37,7 @@ describe("flow steps", () => {
   it("validates the items step", () => {
     expect(stepProblem("items", withRows([]))).toMatch(/at least one/i);
     expect(stepProblem("items", withRows([{ description: "", category: "general", price: "5" }]))).toMatch(/describe item 1/i);
-    expect(stepProblem("items", withRows([{ description: "TV", category: "general", price: "0" }]))).toMatch(/price for item 1/i);
+    expect(stepProblem("items", withRows([{ description: "TV", category: "general", price: "0" }]))).toMatch(/price above \$0 for item 1/i);
     const many = Array.from({ length: 51 }, () => ({ description: "x", category: "general" as const, price: "1" }));
     expect(stepProblem("items", withRows(many))).toMatch(/50/);
     expect(stepProblem("items", EXAMPLE_ANSWERS)).toBeNull();
@@ -105,5 +106,29 @@ describe("flow steps", () => {
     expect(next.rows).toHaveLength(1);
     expect(next.rows[0].description).toBe("");
     expect(firstIncomplete(next)).toBe("store");
+  });
+
+  it("lists field errors per step, in screen order, keyed by field id", () => {
+    expect(fieldErrors("store", BLANK_ANSWERS)).toEqual({ merchant: "Choose a store.", "tax-rate": "Enter your sales tax rate." });
+    expect(fieldErrors("store", { ...BLANK_ANSWERS, merchantId: "costco_com", taxRate: "20" })).toEqual({ "tax-rate": "Sales tax must be between 0–15%." });
+    expect(fieldErrors("store", EXAMPLE_ANSWERS)).toEqual({});
+
+    const items = fieldErrors("items", withRows([
+      { description: "", category: "general", price: "" },
+      { description: "TV", category: "general", price: "abc" },
+    ]));
+    expect(Object.keys(items)).toEqual(["item-0-desc", "item-0-price", "item-1-price"]);
+    expect(items["item-0-desc"]).toBe("Describe item 1.");
+    expect(items["item-1-price"]).toBe("Enter a price above $0 for item 2.");
+    expect(fieldErrors("items", withRows([]))).toEqual({ "add-item": "Add at least one item." });
+    expect(fieldErrors("items", EXAMPLE_ANSWERS)).toEqual({});
+
+    expect(fieldErrors("cards", { ...EXAMPLE_ANSWERS, wallet: [] })).toEqual({ cards: "Select at least one card you have." });
+    expect(fieldErrors("cards", EXAMPLE_ANSWERS)).toEqual({});
+  });
+
+  it("stepProblem is the first field error", () => {
+    const a = { ...BLANK_ANSWERS, merchantId: "costco_com" };
+    expect(stepProblem("store", a)).toBe(Object.values(fieldErrors("store", a))[0]);
   });
 });

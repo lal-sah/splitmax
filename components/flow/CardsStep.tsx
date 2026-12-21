@@ -6,17 +6,19 @@ import type { FlowAnswers } from "@/lib/flow";
 import { Chevron, CheckRow, Group, SwitchRow } from "./ui";
 
 /** Step 3: which cards the customer has, plus optional details. */
-export default function CardsStep({ answers, update }: { answers: FlowAnswers; update: (p: Partial<FlowAnswers>) => void }) {
+export default function CardsStep({ answers, update, errors }: { answers: FlowAnswers; update: (p: Partial<FlowAnswers>) => void; errors: Record<string, string> }) {
   const owned = new Set(answers.wallet.map((w) => w.templateId));
   const toggle = (id: string) =>
     update({ wallet: owned.has(id) ? answers.wallet.filter((w) => w.templateId !== id) : [...answers.wallet, newWalletCard(id)] });
 
   return (
     <>
-      <Group header="Your cards" labelId="cards-h" footer="Select every card you could use. We never ask for card numbers.">
-        {CARD_TEMPLATES.map((t) => (
+      <Group header="Your cards" labelId="cards-h" footer="Select every card you could use. We never ask for card numbers." error={{ for: "cards", message: errors.cards }}>
+        {CARD_TEMPLATES.map((t, i) => (
           <CheckRow
             key={t.id}
+            id={i === 0 ? "cards" : undefined}
+            describedBy={errors.cards ? "cards-error" : undefined}
             checked={owned.has(t.id)}
             onToggle={() => toggle(t.id)}
             title={t.name}

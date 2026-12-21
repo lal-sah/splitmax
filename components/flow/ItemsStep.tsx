@@ -1,13 +1,35 @@
 "use client";
 
+import { useRef, useState } from "react";
 import { fmtUsd } from "@/lib/money";
 import { ITEM_TYPES, type ItemType } from "@/lib/types";
-import { MAX_ITEMS, emptyRow, parsePriceCents, parseTaxRate, previewTotals, type FlowAnswers, type ItemRow } from "@/lib/flow";
-import { FieldRow, Group, ValueRow, fieldInput } from "./ui";
+import { MAX_ITEMS, emptyRow, parseTaxRate, previewTotals, type FlowAnswers, type ItemRow } from "@/lib/flow";
+import { FieldRow, Group, ValueRow, errorProps, fieldInput } from "./ui";
 
 /** Step 2: the items in the order, with a running total. */
-export default function ItemsStep({ answers, update }: { answers: FlowAnswers; update: (p: Partial<FlowAnswers>) => void }) {
+export default function ItemsStep({
+  answers,
+  update,
+  errors,
+}: {
+  answers: FlowAnswers;
+  update: (p: Partial<FlowAnswers>) => void;
+  errors: Record<string, string>;
+}) {
   const rows = answers.rows;
+  const [removed, setRemoved] = useState<{ row: ItemRow; index: number } | null>(null);
+  const undoRef = useRef<HTMLButtonElement>(null);
+  const remove = (i: number) => {
+    setRemoved({ row: rows[i], index: i });
+    update({ rows: rows.filter((_, j) => j !== i) });
+    // The Remove button disappears with its item; move focus to Undo.
+    requestAnimationFrame(() => undoRef.current?.focus());
+  };
+  const undo = () => {
+    if (!removed) return;
+    update({ rows: [...rows.slice(0, removed.index), removed.row, ...rows.slice(removed.index)] });
+    setRemoved(null);
+  };
   const set = (i: number, patch: Partial<ItemRow>) => update({ rows: rows.map((r, j) => (j === i ? { ...r, ...patch } : r)) });
   const totals = previewTotals(answers);
   const tax = parseTaxRate(answers.taxRate);
@@ -15,7 +37,8 @@ export default function ItemsStep({ answers, update }: { answers: FlowAnswers; u
   return (
     <>
       {rows.map((r, i) => {
-        const bad = r.price.trim() !== "" && parsePriceCents(r.price) === null;
+        const descId = `item-${i}-desc`;
+        const priceId = `item-${i}-price`;
         return (
           <Group
             key={i}
@@ -26,7 +49,7 @@ export default function ItemsStep({ answers, update }: { answers: FlowAnswers; u
                 <button
                   type="button"
                   className="-mb-2 min-h-11 px-1 text-[0.9375rem] text-danger"
-                  onClick={() => update({ rows: rows.filter((_, j) => j !== i) })}
+                  onClick={() => remove(i)}
                   aria-label={`Remove item ${i + 1}`}
                 >
                   Remove
@@ -34,10 +57,11 @@ export default function ItemsStep({ answers, update }: { answers: FlowAnswers; u
               )
             }
           >
-            <FieldRow label="Item" htmlFor={`item-${i}-desc`}>
+            <FieldRow label="Item" htmlFor={descId} error={errors[descId]}>
               <input
-                id={`item-${i}-desc`}
+                id={descId}
                 className={fieldInput}
+                {...errorProps(descId, errors[descId])}
                 placeholder="e.g. Refrigerator"
                 maxLength={80}
                 autoComplete="off"
@@ -59,17 +83,17 @@ export default function ItemsStep({ answers, update }: { answers: FlowAnswers; u
                 ))}
               </select>
             </FieldRow>
-            <FieldRow label="Price before tax" htmlFor={`item-${i}-price`}>
+            <FieldRow label="Price before tax" htmlFor={priceId} error={errors[priceId]}>
               <span aria-hidden className="pr-0.5 text-secondary">
                 $
               </span>
               <input
-                id={`item-${i}-price`}
-                className={`${fieldInput} ${bad ? "text-danger" : ""}`}
+                id={priceId}
+                className={fieldInput}
                 inputMode="decimal"
                 autoComplete="off"
                 placeholder="0.00"
-                aria-invalid={bad || undefined}
+                {...errorProps(priceId, errors[priceId])}
                 value={r.price}
                 onChange={(e) => set(i, { price: e.target.value })}
               />
@@ -78,8 +102,18 @@ export default function ItemsStep({ answers, update }: { answers: FlowAnswers; u
         );
       })}
 
-      <Group>
+      {removed && (
+        <div role="status" className="flex min-h-11 items-center justify-between gap-3 rounded-xl bg-surface px-4 py-1.5">
+          <span className="min-w-0 break-words text-secondary">Removed “{removed.row.description.trim() || `item ${removed.index + 1}`}”</span>
+          <button ref={undoRef} type="button" onClick={undo} className="min-h-11 shrink-0 px-2 font-semibold text-tint">
+            Undo
+          </button>
+        </div>
+      )}
+
+      <Group error={{ for: "add-item", message: errors["add-item"] }}>
         <button
+          id="add-item"
           type="button"
           className="flex min-h-11 w-full items-center gap-2 px-4 text-left text-tint disabled:text-secondary"
           disabled={rows.length >= MAX_ITEMS}

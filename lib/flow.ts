@@ -70,36 +70,50 @@ export const parseTaxRate = (s: string): number | null => {
   return Number.isFinite(n) ? n : null;
 };
 
-/** Why the step can't continue yet, or null when it's complete. */
-export function stepProblem(step: StepId, a: FlowAnswers): string | null {
+/**
+ * Problems on a step, keyed by the DOM id of the field to fix, in screen order.
+ * Empty when the step is complete. (Savings has no fields of its own.)
+ */
+export function fieldErrors(step: StepId, a: FlowAnswers): Record<string, string> {
+  const e: Record<string, string> = {};
   switch (step) {
     case "store": {
-      if (!getMerchant(a.merchantId)) return "Choose a store.";
+      if (!getMerchant(a.merchantId)) e.merchant = "Choose a store.";
       const tax = parseTaxRate(a.taxRate);
-      if (tax === null) return "Enter your sales tax rate.";
-      if (tax < 0 || tax > MAX_TAX) return `Sales tax must be between 0–${MAX_TAX}%.`;
-      if (Math.abs(tax * 1000 - Math.round(tax * 1000)) > 1e-6) return "Use at most 3 decimal places for the tax rate.";
-      return null;
+      if (tax === null) e["tax-rate"] = "Enter your sales tax rate.";
+      else if (tax < 0 || tax > MAX_TAX) e["tax-rate"] = `Sales tax must be between 0–${MAX_TAX}%.`;
+      else if (Math.abs(tax * 1000 - Math.round(tax * 1000)) > 1e-6) e["tax-rate"] = "Use at most 3 decimal places for the tax rate.";
+      break;
     }
-    case "items": {
-      if (a.rows.length === 0) return "Add at least one item.";
-      if (a.rows.length > MAX_ITEMS) return `Up to ${MAX_ITEMS} items per order.`;
-      for (const [i, r] of a.rows.entries()) {
-        if (!r.description.trim()) return `Describe item ${i + 1}.`;
-        if (parsePriceCents(r.price) === null) return `Enter a price for item ${i + 1}.`;
-      }
-      return null;
-    }
+    case "items":
+      if (a.rows.length === 0) e["add-item"] = "Add at least one item.";
+      else if (a.rows.length > MAX_ITEMS) e["add-item"] = `Up to ${MAX_ITEMS} items per order.`;
+      else
+        a.rows.forEach((r, i) => {
+          if (!r.description.trim()) e[`item-${i}-desc`] = `Describe item ${i + 1}.`;
+          if (parsePriceCents(r.price) === null) e[`item-${i}-price`] = `Enter a price above $0 for item ${i + 1}.`;
+        });
+      break;
     case "cards":
-      return a.wallet.length ? null : "Select at least one card you have.";
+      if (!a.wallet.length) e.cards = "Select at least one card you have.";
+      break;
     case "savings":
-      for (const s of STEPS) {
-        if (s.id === "savings") break;
-        const p = stepProblem(s.id, a);
-        if (p) return p;
-      }
-      return null;
+      break;
   }
+  return e;
+}
+
+/** Why the step can't continue yet (its first field error), or null when it's complete. */
+export function stepProblem(step: StepId, a: FlowAnswers): string | null {
+  if (step === "savings") {
+    for (const s of STEPS) {
+      if (s.id === "savings") break;
+      const p = stepProblem(s.id, a);
+      if (p) return p;
+    }
+    return null;
+  }
+  return Object.values(fieldErrors(step, a))[0] ?? null;
 }
 
 /** The earliest step that isn't complete (savings when all inputs are complete). */

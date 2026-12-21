@@ -44,15 +44,15 @@
 
 ## Phase 7: UI/UX Pro Max quality pass (clarification 2)
 
-- [ ] T017 Commit the UI/UX Pro Max skill to `.claude/skills/ui-ux-pro-max/` (MIT, with source note)
-- [ ] T018 Tests in `tests/flow.test.ts`: `fieldErrors` per step (ids and messages; first-error order) and `postJson` timeout in `tests/http.test.ts`
-- [ ] T019 `lib/flow.ts` `fieldErrors`; `lib/http.ts` `postJson` with a 15 s timeout
-- [ ] T020 [US1] Continue always enabled; touched-on-blur + show-on-Continue; inline `FieldError` with icon; focus first invalid field (FR-003, FR-011)
-- [ ] T021 [P] Pressed states, pointer cursor, `touch-action: manipulation`; directional slide transitions with reduced-motion fallback; balanced title wrapping (FR-012, FR-013)
-- [ ] T022 [P] `scroll-padding` so sticky bars never cover focus (FR-014)
-- [ ] T023 [US2] Undo after removing an item; confirmation dialog before "Start a new purchase" (FR-015)
-- [ ] T024 e2e: errors on Continue + focus, focus not obscured, undo remove, confirm start over; rerun axe and overflow checks
-- [ ] T025 Walk the skill's Pre-Delivery Checklist (375 px, landscape, 200% text, both themes); record results in `checklists/ui-ux-pro-max.md`; mark spec Implemented
+- [x] T017 Commit the UI/UX Pro Max skill to `.claude/skills/ui-ux-pro-max/` (MIT, with source note)
+- [x] T018 Tests in `tests/flow.test.ts`: `fieldErrors` per step (ids and messages; first-error order) and `postJson` timeout in `tests/http.test.ts`
+- [x] T019 `lib/flow.ts` `fieldErrors`; `lib/http.ts` `postJson` with a 15 s timeout
+- [x] T020 [US1] Continue always enabled; touched-on-blur + show-on-Continue; inline `FieldError` with icon; focus first invalid field (FR-003, FR-011)
+- [x] T021 [P] Pressed states, pointer cursor, `touch-action: manipulation`; directional slide transitions with reduced-motion fallback; balanced title wrapping (FR-012, FR-013)
+- [x] T022 [P] `scroll-padding` so sticky bars never cover focus (FR-014)
+- [x] T023 [US2] Undo after removing an item; confirmation dialog before "Start a new purchase" (FR-015)
+- [x] T024 e2e: errors on Continue + focus, focus not obscured, undo remove, confirm start over; rerun axe and overflow checks
+- [x] T025 Walk the skill's Pre-Delivery Checklist (375 px, landscape, 200% text, both themes); record results in `checklists/ui-ux-pro-max.md`; mark spec Implemented
 
 ## Dependencies
 

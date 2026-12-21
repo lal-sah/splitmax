@@ -2,10 +2,20 @@
 
 import { MERCHANTS, getMerchant } from "@/lib/rules/merchants";
 import type { FlowAnswers } from "@/lib/flow";
-import { CheckRow, FieldRow, Group, SwitchRow, fieldInput } from "./ui";
+import { CheckRow, FieldRow, Group, SwitchRow, errorProps, fieldInput } from "./ui";
 
 /** Step 1: store, sales tax rate and (where offered) store membership. */
-export default function StoreStep({ answers, update, onExample }: { answers: FlowAnswers; update: (p: Partial<FlowAnswers>) => void; onExample: () => void }) {
+export default function StoreStep({
+  answers,
+  update,
+  onExample,
+  errors,
+}: {
+  answers: FlowAnswers;
+  update: (p: Partial<FlowAnswers>) => void;
+  onExample: () => void;
+  errors: Record<string, string>;
+}) {
   const merchant = getMerchant(answers.merchantId);
   return (
     <>
@@ -16,11 +26,13 @@ export default function StoreStep({ answers, update, onExample }: { answers: Flo
         </button>
       </div>
 
-      <Group header="Store" labelId="store-h">
+      <Group header="Store" labelId="store-h" error={{ for: "merchant", message: errors.merchant }}>
         <div role="radiogroup" aria-labelledby="store-h" className="[&>*+*]:border-t [&>*+*]:border-separator">
-          {MERCHANTS.map((m) => (
+          {MERCHANTS.map((m, i) => (
             <CheckRow
               key={m.id}
+              id={i === 0 ? "merchant" : undefined}
+              describedBy={errors.merchant ? "merchant-error" : undefined}
               role="radio"
               checked={answers.merchantId === m.id}
               onToggle={() => update({ merchantId: m.id })}
@@ -32,13 +44,14 @@ export default function StoreStep({ answers, update, onExample }: { answers: Flo
       </Group>
 
       <Group header="Sales tax" labelId="tax-h" footer="Your combined state and local rate. It's on any recent receipt from this store.">
-        <FieldRow label="Tax rate" htmlFor="tax-rate">
+        <FieldRow label="Tax rate" htmlFor="tax-rate" error={errors["tax-rate"]}>
           <input
             id="tax-rate"
             className={fieldInput}
             inputMode="decimal"
             autoComplete="off"
             placeholder="8.25"
+            {...errorProps("tax-rate", errors["tax-rate"])}
             value={answers.taxRate}
             onChange={(e) => update({ taxRate: e.target.value })}
           />
