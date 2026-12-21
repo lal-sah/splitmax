@@ -11,7 +11,7 @@ const primary = (page: Page) => page.locator("footer button");
 async function fillCostco(page: Page) {
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1, name: "Where are you shopping?" })).toBeVisible();
-  await expect(page.getByText("Step 1 of 4")).toBeVisible();
+  await expect(page.getByText("Step 1 of 5")).toBeVisible();
   // No errors before the customer has tried anything (no premature validation).
   await expect(page.getByText("Choose a store.")).toHaveCount(0);
   await primary(page).click();
@@ -61,8 +61,12 @@ test("walks through four screens to the savings quote, pays and sees the plan", 
   await expect(page.getByRole("heading", { level: 1, name: "Your savings" })).toBeVisible();
   await expect(page.getByText("SplitMax found")).toBeVisible();
   await expect(page.getByText("You keep")).toBeVisible();
+  await expect(primary(page)).toHaveText("Review and pay");
+  await primary(page).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Review and pay" })).toBeVisible();
+  await expect(page.getByText("Step 5 of 5")).toBeVisible();
   const pay = primary(page);
-  await expect(pay).toHaveText(/Pay \$[\d,.]+ and unlock my plan|Unlock my plan \(free\)/);
+  await expect(pay).toHaveText(/Confirm and pay \$[\d,.]+|Confirm and unlock \(free\)/);
 
   await pay.click();
   await expect(page.getByRole("heading", { level: 1, name: "Your plan" })).toBeVisible({ timeout: 30_000 });
@@ -152,6 +156,9 @@ for (const scheme of ["light", "dark"] as const) {
       await expect(page.getByText("You keep")).toBeVisible();
       await check("savings");
       await primary(page).click();
+      await expect(page.getByRole("heading", { level: 1, name: "Review and pay" })).toBeVisible();
+      await check("review");
+      await primary(page).click();
       await expect(page.getByRole("heading", { name: "Step-by-step plan" })).toBeVisible({ timeout: 30_000 });
       await check("plan");
       await primary(page).click();
@@ -173,6 +180,9 @@ for (const width of [320, 390]) {
       await primary(page).click();
     }
     await expect(page.getByText("You keep")).toBeVisible();
+    await noOverflow();
+    await primary(page).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Review and pay" })).toBeVisible();
     await noOverflow();
     await primary(page).click();
     await expect(page.getByRole("heading", { name: "Step-by-step plan" })).toBeVisible({ timeout: 30_000 });
@@ -224,4 +234,79 @@ test("sticky bars never cover the focused field", async ({ page }) => {
     expect(box.y, `${id} under header`).toBeGreaterThanOrEqual(header!.y + header!.height - 1);
     expect(box.y + box.height, `${id} under footer`).toBeLessThanOrEqual(footer!.y + 1);
   }
+});
+
+/* ---------------- Spec 004: review & pay, locked quotes ---------------- */
+
+/** The savings breakdown rows as { label: value }. */
+const breakdown = async (page: Page, header: string) => {
+  const group = page.locator("section", { has: page.getByRole("heading", { name: header, exact: true }) });
+  await expect(group).toBeVisible();
+  const rows = await group.locator("div.flex.min-h-11").allInnerTexts();
+  return Object.fromEntries(rows.map((r) => r.split("\n").map((x) => x.trim()).filter(Boolean)).map(([k, ...v]) => [k, v.join(" ")]));
+};
+
+async function toSavings(page: Page) {
+  await page.goto("/");
+  await page.getByRole("button", { name: /Try an example/ }).click();
+  for (let i = 0; i < 3; i++) await primary(page).click();
+  await expect(page.getByText("You keep")).toBeVisible();
+}
+
+test("review shows the order and the same numbers; the plan matches the paid quote", async ({ page }) => {
+  await toSavings(page);
+  const onSavings = await breakdown(page, "Your savings");
+  expect(onSavings["Cash back with SplitMax"]).toMatch(/^\$[\d,]+\.\d\d$/);
+
+  await primary(page).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Review and pay" })).toBeVisible();
+  await expect(page.getByText("Costco.com", { exact: true })).toBeVisible();
+  await expect(page.getByText("French-door refrigerator with installation")).toBeVisible();
+  await expect(page.getByText("Water filter 3-pack")).toBeVisible();
+  const items = await breakdown(page, "Items (2)");
+  expect(items).toMatchObject({ Subtotal: "$3,899.93", "Sales tax": "$273.00", "Order total": "$4,172.93" });
+  await expect(page.getByText("Cards in your plan")).toBeVisible();
+  expect(await breakdown(page, "Your savings")).toEqual(onSavings);
+  await expect(primary(page)).toHaveText(`Confirm and pay ${onSavings["SplitMax fee (20% of the extra)"].replace("−", "")}`);
+
+  await primary(page).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Your plan" })).toBeVisible({ timeout: 30_000 });
+  const paid = await breakdown(page, "What you paid for");
+  expect(paid["Cash back with SplitMax"]).toBe(onSavings["Cash back with SplitMax"]);
+  expect(paid["Extra cash back"]).toBe(onSavings["Extra cash back"]);
+  expect(paid["SplitMax fee paid"]).toBe(onSavings["SplitMax fee (20% of the extra)"]);
+  expect(paid["You keep"]).toBe(onSavings["You keep"]);
+  await expect(page.getByText(`${onSavings["Cash back with SplitMax"]}`).first()).toBeVisible();
+});
+
+test("review survives a reload without recalculating; Edit leads to a new quote", async ({ page }) => {
+  await toSavings(page);
+  await primary(page).click();
+  const before = await breakdown(page, "Your savings");
+  let quoteCalls = 0;
+  page.on("request", (r) => r.url().endsWith("/api/quote") && quoteCalls++);
+  await page.reload();
+  await expect(page.getByRole("heading", { level: 1, name: "Review and pay" })).toBeVisible();
+  expect(await breakdown(page, "Your savings")).toEqual(before);
+  expect(quoteCalls).toBe(0);
+
+  await page.getByRole("button", { name: "Edit items" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "What are you buying?" })).toBeVisible();
+  await page.locator("#item-1-price").fill("900");
+  await page.getByRole("button", { name: /Step 5: Review/ }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Review and pay" })).toBeVisible();
+  await expect.poll(async () => (await breakdown(page, "Your savings"))["Cash back with SplitMax"]).not.toBe(before["Cash back with SplitMax"]);
+  expect(quoteCalls).toBe(1);
+});
+
+test("an expired quote is refreshed instead of paid", async ({ page }) => {
+  await toSavings(page);
+  await primary(page).click();
+  await page.route("**/api/checkout", (route) =>
+    route.fulfill({ status: 409, contentType: "application/json", body: JSON.stringify({ error: "Expired", code: "QUOTE_STALE" }) }),
+  );
+  await primary(page).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Your savings" })).toBeVisible();
+  await expect(page.getByText("Your quote was refreshed. Please review it again.")).toBeVisible();
+  await expect(page.getByText("You keep")).toBeVisible();
 });

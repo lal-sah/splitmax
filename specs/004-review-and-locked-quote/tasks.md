@@ -8,26 +8,26 @@
 
 ## Phase 1: Foundational
 
-- [ ] T001 Tests in `tests/seal.test.ts`: round-trip, unreadable ciphertext, tamper rejected, wrong key rejected, age reported
-- [ ] T002 Implement `lib/seal.ts`; add `quoteId` to `Quote`; `buildQuote` returns `{ quote, results, sealed }`
+- [x] T001 Tests in `tests/seal.test.ts`: round-trip, unreadable ciphertext, tamper rejected, wrong key rejected, age reported
+- [x] T002 Implement `lib/seal.ts`; add `quoteId` to `Quote`; `buildQuote` returns `{ quote, results, sealed }`
 
 ## Phase 2: User Story 1 - Locked quotes (P1) 🎯 MVP
 
-- [ ] T003 [US1] Tests in `tests/payments.test.ts`: checkout charges the sealed fee with `quote_id` metadata; refuses tampered, mismatched and > 24 h tokens (409, no Stripe call); unlock returns the sealed plan when a fake AI now rejects a card; refuses another quote's session and amount mismatches; old tokens still unlock when paid; free unlock from token; dev `dev_<quoteId>`
-- [ ] T004 [US1] `lib/payments.ts` + schemas + the three routes
-- [ ] T005 [US1] Client: persist `{ quote, sealed }` with answers; pending `{ request, sealed }`; 409 → refresh quote and return to Savings with a notice
+- [x] T003 [US1] Tests in `tests/payments.test.ts`: checkout charges the sealed fee with `quote_id` metadata; refuses tampered, mismatched and > 24 h tokens (409, no Stripe call); unlock returns the sealed plan when a fake AI now rejects a card; refuses another quote's session and amount mismatches; old tokens still unlock when paid; free unlock from token; dev `dev_<quoteId>`
+- [x] T004 [US1] `lib/payments.ts` + schemas + the three routes
+- [x] T005 [US1] Client: persist `{ quote, sealed }` with answers; pending `{ request, sealed }`; 409 → refresh quote and return to Savings with a notice
 
 ## Phase 3: User Story 2 - Review and pay (P1)
 
-- [ ] T006 [US2] `lib/flow.ts` five steps; update `tests/flow.test.ts`
-- [ ] T007 [US2] `components/flow/SavingsBreakdown.tsx`; use it on Savings, Review and Plan
-- [ ] T008 [US2] `components/flow/ReviewStep.tsx` with Edit links; Savings button "Review and pay"; Review button "Confirm and pay $Y"
+- [x] T006 [US2] `lib/flow.ts` five steps; update `tests/flow.test.ts`
+- [x] T007 [US2] `components/flow/SavingsBreakdown.tsx`; use it on Savings, Review and Plan
+- [x] T008 [US2] `components/flow/ReviewStep.tsx` with Edit links; Savings button "Review and pay"; Review button "Confirm and pay $Y"
 
 ## Phase 4: Polish
 
-- [ ] T009 e2e: review content and numbers, review survives reload, Edit → new quote, plan matches paid quote, expired quote refreshed; axe and overflow include Review
-- [ ] T010 [P] README (sealed quotes, `QUOTE_SEAL_SECRET`), `.env.example`; spec 002/003 notes
-- [ ] T011 typecheck, Vitest, build, spec:check, e2e; mark spec Implemented
+- [x] T009 e2e: review content and numbers, review survives reload, Edit → new quote, plan matches paid quote, expired quote refreshed; axe and overflow include Review
+- [x] T010 [P] README (sealed quotes, `QUOTE_SEAL_SECRET`), `.env.example`; spec 002/003 notes
+- [x] T011 typecheck, Vitest, build, spec:check, e2e; mark spec Implemented
 
 ## Dependencies
 

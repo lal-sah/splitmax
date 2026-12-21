@@ -8,14 +8,19 @@ import type { ItemType, QuoteRequest, WalletCard } from "./types";
  * request building and "start a new purchase". No React, no browser APIs.
  */
 
-export type StepId = "store" | "items" | "cards" | "savings";
+export type StepId = "store" | "items" | "cards" | "savings" | "review";
 
 export const STEPS: { id: StepId; short: string; title: string }[] = [
   { id: "store", short: "Store", title: "Where are you shopping?" },
   { id: "items", short: "Items", title: "What are you buying?" },
   { id: "cards", short: "Cards", title: "Which cards do you have?" },
   { id: "savings", short: "Savings", title: "Your savings" },
+  // Spec 004: confirm the order, savings and fee before paying.
+  { id: "review", short: "Review", title: "Review and pay" },
 ];
+
+/** Steps where the customer types or picks answers (savings and review only show results). */
+const INPUT_STEPS: StepId[] = ["store", "items", "cards"];
 
 export const MAX_ITEMS = 50;
 export const MAX_TAX = 15;
@@ -98,6 +103,7 @@ export function fieldErrors(step: StepId, a: FlowAnswers): Record<string, string
       if (!a.wallet.length) e.cards = "Select at least one card you have.";
       break;
     case "savings":
+    case "review":
       break;
   }
   return e;
@@ -105,10 +111,9 @@ export function fieldErrors(step: StepId, a: FlowAnswers): Record<string, string
 
 /** Why the step can't continue yet (its first field error), or null when it's complete. */
 export function stepProblem(step: StepId, a: FlowAnswers): string | null {
-  if (step === "savings") {
-    for (const s of STEPS) {
-      if (s.id === "savings") break;
-      const p = stepProblem(s.id, a);
+  if (step === "savings" || step === "review") {
+    for (const s of INPUT_STEPS) {
+      const p = stepProblem(s, a);
       if (p) return p;
     }
     return null;
@@ -116,9 +121,9 @@ export function stepProblem(step: StepId, a: FlowAnswers): string | null {
   return Object.values(fieldErrors(step, a))[0] ?? null;
 }
 
-/** The earliest step that isn't complete (savings when all inputs are complete). */
+/** The earliest input step that isn't complete; the last step when all inputs are complete. */
 export function firstIncomplete(a: FlowAnswers): StepId {
-  return STEPS.find((s) => s.id !== "savings" && stepProblem(s.id, a) !== null)?.id ?? "savings";
+  return INPUT_STEPS.find((s) => stepProblem(s, a) !== null) ?? STEPS[STEPS.length - 1].id;
 }
 
 const indexOf = (s: StepId) => STEPS.findIndex((x) => x.id === s);

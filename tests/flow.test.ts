@@ -19,9 +19,10 @@ import {
 const withRows = (rows: FlowAnswers["rows"]): FlowAnswers => ({ ...EXAMPLE_ANSWERS, rows });
 
 describe("flow steps", () => {
-  it("has four ordered input steps", () => {
-    expect(STEPS.map((s) => s.id)).toEqual(["store", "items", "cards", "savings"]);
-    expect(STEPS.every((s) => s.title.endsWith("?") || s.id === "savings")).toBe(true);
+  it("has five ordered steps, ending with review (spec 004 FR-005)", () => {
+    expect(STEPS.map((s) => s.id)).toEqual(["store", "items", "cards", "savings", "review"]);
+    expect(STEPS.find((s) => s.id === "review")!.title).toBe("Review and pay");
+    expect(STEPS.every((s) => s.title.endsWith("?") || s.id === "savings" || s.id === "review")).toBe(true);
   });
 
   it("validates the store step", () => {
@@ -51,12 +52,16 @@ describe("flow steps", () => {
   it("savings is valid only when every earlier step is", () => {
     expect(stepProblem("savings", EXAMPLE_ANSWERS)).toBeNull();
     expect(stepProblem("savings", { ...EXAMPLE_ANSWERS, wallet: [] })).not.toBeNull();
+    expect(stepProblem("review", { ...EXAMPLE_ANSWERS, wallet: [] })).not.toBeNull();
+    expect(fieldErrors("review", EXAMPLE_ANSWERS)).toEqual({});
   });
 
   it("finds the first incomplete step and clamps to it", () => {
     expect(firstIncomplete(BLANK_ANSWERS)).toBe("store");
     expect(firstIncomplete({ ...EXAMPLE_ANSWERS, wallet: [] })).toBe("cards");
-    expect(firstIncomplete(EXAMPLE_ANSWERS)).toBe("savings");
+    expect(firstIncomplete(EXAMPLE_ANSWERS)).toBe("review");
+    expect(clampStep("review", EXAMPLE_ANSWERS)).toBe("review");
+    expect(clampStep("review", { ...EXAMPLE_ANSWERS, rows: [] })).toBe("items");
     expect(clampStep("savings", { ...EXAMPLE_ANSWERS, wallet: [] })).toBe("cards");
     expect(clampStep("items", EXAMPLE_ANSWERS)).toBe("items");
     expect(clampStep("bogus", EXAMPLE_ANSWERS)).toBe("store");
@@ -68,6 +73,8 @@ describe("flow steps", () => {
     expect(canJump("store", a)).toBe(true);
     expect(canJump("cards", a)).toBe(true);
     expect(canJump("savings", a)).toBe(false);
+    expect(canJump("review", a)).toBe(false);
+    expect(canJump("review", EXAMPLE_ANSWERS)).toBe(true);
   });
 
   it("parses prices and tax", () => {

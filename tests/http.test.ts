@@ -18,6 +18,11 @@ describe("postJson", () => {
     await expect(postJson("/x", {}, { fetchFn })).rejects.toThrow("Too many requests");
   });
 
+  it("exposes the status and error code", async () => {
+    const fetchFn = vi.fn(async () => new Response(JSON.stringify({ error: "Expired", code: "QUOTE_STALE" }), { status: 409 }));
+    await expect(postJson("/x", {}, { fetchFn })).rejects.toMatchObject({ status: 409, code: "QUOTE_STALE", message: "Expired" });
+  });
+
   it("times out with a friendly message", async () => {
     await expect(postJson("/x", {}, { fetchFn: hang(), timeoutMs: 10 })).rejects.toThrow(/took too long/i);
   });

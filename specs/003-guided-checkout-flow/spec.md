@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-21
 
-**Status**: Implemented
+**Status**: Implemented (a fifth "Review and pay" step was added by [spec 004](../004-review-and-locked-quote/spec.md))
 
 **Input**: User description: "I want a workflow. On screen 1 ask user to enter what items they are buying. On screen 2 ask user to select which credit cards they have. On screen 3 will be savings. Use apple-ui skill. Always use SDD (spec driven development)."
 

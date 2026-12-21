@@ -64,7 +64,8 @@ The app asks one question per screen, in the style of Apple's Human Interface Gu
 1. **Where are you shopping?** Store, sales tax rate and store membership. "Try an example" fills in the Costco order.
 2. **What are you buying?** Each item's description, type and pre-tax price, with a running total.
 3. **Which cards do you have?** Tap to select; card details are optional.
-4. **Your savings.** The quote, the fee and the Pay button.
+4. **Your savings.** The quote and the fee.
+5. **Review and pay.** The store, items, total, cards and savings on one screen, with Edit links, then "Confirm and pay".
 
 After payment, **Your plan** shows the step-by-step plan, and "Start a new purchase" (after a confirmation) goes back to screen 1 with your cards remembered. Back (on screen or in the browser) and reloading never lose your answers. Continue always responds: if something's missing, the problem fields are marked and the first one is focused.
 
@@ -76,6 +77,8 @@ The screens were checked against the [UI/UX Pro Max](https://github.com/nextleve
 2. SplitMax shows a **quote**: total cash back, the extra compared with a plain 2% card, a **fee of 20% of that extra**, and what they keep. It also shows which cards the plan uses, but no amounts or steps.
 3. The customer pays the fee on Stripe's hosted checkout page. SplitMax never sees card details.
 4. Back on SplitMax, the server confirms the payment with Stripe and checks that it was for exactly these inputs. Only then does it send the full plan: amounts per card, gift cards and step-by-step instructions.
+
+**The plan always matches the quote (spec 004).** Each quote comes with a sealed token: the quote and the full plan behind it, encrypted with a server-only key (AES-256-GCM). The browser keeps the token but can't read or change it. Checkout charges the token's fee, and unlock returns the token's plan, so nothing is recalculated after the customer sees the quote, even if the AI check would answer differently later. Quotes older than 24 hours are refreshed before payment; a paid order always unlocks. The key is `QUOTE_SEAL_SECRET` if set, otherwise derived from `STRIPE_SECRET_KEY`.
 
 Fees under $0.50 (Stripe's minimum) are waived, and the plan unlocks for free. In the Costco example the fee is $69.01 and the customer keeps $276.03.
 

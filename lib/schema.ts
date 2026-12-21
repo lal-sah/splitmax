@@ -52,7 +52,13 @@ export const quoteRequestSchema = z.object({
   countSignupBonus: z.boolean(),
 });
 
+/** Spec 004: the sealed quote token returned by /api/quote. */
+const sealedToken = z.string().min(10).max(200_000);
+
+export const checkoutSchema = z.object({ request: quoteRequestSchema, sealed: sealedToken });
+
 export const unlockSchema = z.object({
   request: quoteRequestSchema,
+  sealed: sealedToken,
   sessionId: z.string().min(1).max(255).optional(),
 });

@@ -1,9 +1,10 @@
-import { createHash } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { buildPlans } from "./planService";
 import { CARD_TEMPLATES } from "./rules/cards";
 import { MERCHANTS } from "./rules/merchants";
 import type { aiAudit } from "./gatekeeper";
 import { orderTotals } from "./totals";
+import { defaultSealKey, sealQuote } from "./seal";
 import type { Item, ItemType, PlanInput, PlanResult, Quote, QuoteRequest } from "./types";
 
 /*
@@ -71,6 +72,7 @@ export function summarizeQuote(req: QuoteRequest, results: PlanResult[]): Quote 
   const best = results.find((r) => r.mode === "max");
   const plan = best?.plan;
   const base: Quote = {
+    quoteId: "",
     fingerprint: fingerprint(req),
     ...totals,
     totalRewardCents: 0,
@@ -103,7 +105,18 @@ export function summarizeQuote(req: QuoteRequest, results: PlanResult[]): Quote 
   };
 }
 
-export async function buildQuote(req: QuoteRequest, ai?: typeof aiAudit): Promise<{ quote: Quote; results: PlanResult[] }> {
+/**
+ * Spec 004: compute a quote and seal it with the results it came from. Checkout and
+ * unlock use the sealed copy, so later AI or rule changes can't alter a quote.
+ */
+export async function buildQuote(
+  req: QuoteRequest,
+  ai?: typeof aiAudit,
+  { key = defaultSealKey(), now = Date.now }: { key?: Buffer; now?: () => number } = {},
+): Promise<{ quote: Quote; results: PlanResult[]; sealed: string }> {
   const results = await buildPlans(toPlanInput(req), ai);
-  return { quote: summarizeQuote(req, results), results };
+  const id = randomBytes(16).toString("hex");
+  const quote = { ...summarizeQuote(req, results), quoteId: id };
+  const sealed = sealQuote({ id, fp: quote.fingerprint, iat: now(), quote, results }, key);
+  return { quote, results, sealed };
 }

@@ -75,7 +75,7 @@ export default function Shell({
 
       <main className="mx-auto w-full max-w-2xl flex-1 overflow-x-clip px-4 pb-8">
         {index >= 0 && (
-          <ol className="mt-2 grid grid-cols-4 gap-1.5" aria-label="Progress">
+          <ol className="mt-2 grid gap-1.5" style={{ gridTemplateColumns: `repeat(${STEPS.length}, minmax(0, 1fr))` }} aria-label="Progress">
             {STEPS.map((s, i) => {
               const reachable = canJump?.(s.id) ?? false;
               const state = i < index ? "done" : i === index ? "current" : "todo";
