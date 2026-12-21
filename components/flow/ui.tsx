@@ -151,7 +151,7 @@ export const fieldInput =
 export function ValueRow({ label, value, strong }: { label: ReactNode; value: ReactNode; strong?: boolean }) {
   return (
     <div className={`flex min-h-11 flex-wrap items-center justify-between gap-x-3 px-4 py-2.5 ${strong ? "font-semibold" : ""}`}>
-      <span className={`min-w-0 ${strong ? "" : "text-secondary"}`}>{label}</span>
+      <span className={`min-w-[min(100%,10rem)] flex-1 ${strong ? "" : "text-secondary"}`}>{label}</span>
       <span className="tnum ml-auto whitespace-nowrap text-right">{value}</span>
     </div>
   );

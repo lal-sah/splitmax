@@ -23,9 +23,10 @@ import StoreStep from "./StoreStep";
 import ItemsStep from "./ItemsStep";
 import CardsStep from "./CardsStep";
 import SavingsStep, { type QuoteState } from "./SavingsStep";
+import ReviewStep from "./ReviewStep";
 import PlanScreen, { type Unlocked } from "./PlanScreen";
 import { Notice } from "./ui";
-import { postJson } from "@/lib/http";
+import { HttpError, postJson } from "@/lib/http";
 
 /*
  * Spec 003: guided flow. Store & tax → Items → Cards → Savings → (pay) → Your plan.
@@ -36,7 +37,8 @@ import { postJson } from "@/lib/http";
 type Screen = StepId | "plan";
 
 const FLOW_KEY = "splitmax.flow.v3";
-const PENDING_KEY = "splitmax.pending.v2";
+/** Spec 004: `{ request, sealed }` of the order being paid for. */
+const PENDING_KEY = "splitmax.pending.v3";
 const UNLOCKED_KEY = "splitmax.unlocked.v2";
 
 const ORDER: Screen[] = ["store", "items", "cards", "savings", "plan"];
@@ -64,7 +66,8 @@ export default function FlowApp() {
   const [answers, setAnswers] = useState<FlowAnswers>(BLANK_ANSWERS);
   const [screen, setScreen] = useState<Screen>("store");
   const [loaded, setLoaded] = useState(false);
-  const [quote, setQuote] = useState<{ quote: Quote; forReq: string } | null>(null);
+  // Spec 004: the quote, its sealed token, and the request it was made for (persisted).
+  const [quote, setQuote] = useState<{ quote: Quote; sealed: string; forReq: string } | null>(null);
   const [quoteError, setQuoteError] = useState<{ message: string; forReq: string } | null>(null);
   const [retry, setRetry] = useState(0);
   const [unlocked, setUnlocked] = useState<Unlocked | null>(null);
@@ -88,8 +91,9 @@ export default function FlowApp() {
 
   /* ---------- Restore, then handle a return from Stripe ---------- */
   useEffect(() => {
-    const saved = readJson<{ answers: FlowAnswers; step: Screen }>(FLOW_KEY);
+    const saved = readJson<{ answers: FlowAnswers; step: Screen; quote?: { quote: Quote; sealed: string; forReq: string } }>(FLOW_KEY);
     const a = saved?.answers ? { ...BLANK_ANSWERS, ...saved.answers } : BLANK_ANSWERS;
+    if (saved?.quote?.sealed) setQuote(saved.quote);
     const u = readJson<Unlocked>(UNLOCKED_KEY);
     setAnswers(a);
     setUnlocked(u);
@@ -103,15 +107,15 @@ export default function FlowApp() {
       target = clampStep("savings", a);
     }
     if (sessionId) {
-      const pending = readJson<QuoteRequest>(PENDING_KEY);
+      const pending = readJson<{ request: QuoteRequest; sealed: string }>(PENDING_KEY);
       target = clampStep("savings", a);
       if (!pending) {
         setNotice({ tone: "error", text: "We couldn't find the order you paid for in this browser. Contact support with your Stripe receipt." });
       } else {
         setBusy(true);
-        postJson<UnlockedPlan>("/api/unlock", { request: pending, sessionId })
+        postJson<UnlockedPlan>("/api/unlock", { request: pending.request, sealed: pending.sealed, sessionId })
           .then((data) => {
-            const next = { request: pending, data };
+            const next = { request: pending.request, data };
             setUnlocked(next);
             localStorage.setItem(UNLOCKED_KEY, JSON.stringify(next));
             localStorage.removeItem(PENDING_KEY);
@@ -139,17 +143,17 @@ export default function FlowApp() {
 
   /* ---------- Persist ---------- */
   useEffect(() => {
-    if (loaded) localStorage.setItem(FLOW_KEY, JSON.stringify({ answers, step: screen }));
-  }, [answers, screen, loaded]);
+    if (loaded) localStorage.setItem(FLOW_KEY, JSON.stringify({ answers, step: screen, quote: quote?.forReq === reqJson ? quote : undefined }));
+  }, [answers, screen, loaded, quote, reqJson]);
 
-  /* ---------- Fetch the quote on the savings step ---------- */
+  /* ---------- Fetch the quote on the savings and review steps ---------- */
   useEffect(() => {
-    if (!loaded || screen !== "savings" || !reqJson || "problem" in built) return;
+    if (!loaded || (screen !== "savings" && screen !== "review") || !reqJson || "problem" in built) return;
     if (quote?.forReq === reqJson) return;
     let live = true;
     setQuoteError(null);
-    postJson<{ quote: Quote }>("/api/quote", built.req)
-      .then(({ quote: q }) => live && setQuote({ quote: q, forReq: reqJson }))
+    postJson<{ quote: Quote; sealed: string }>("/api/quote", built.req)
+      .then(({ quote: q, sealed }) => live && setQuote({ quote: q, sealed, forReq: reqJson }))
       .catch((e) => live && setQuoteError({ message: (e as Error).message, forReq: reqJson }));
     return () => {
       live = false;
@@ -171,25 +175,33 @@ export default function FlowApp() {
 
   /* ---------- Pay / unlock ---------- */
   const payAndUnlock = async () => {
-    if (!("req" in built)) return;
+    if (!("req" in built) || !quote || quote.forReq !== reqJson) return;
+    const { sealed } = quote;
     setBusy(true);
     setNotice(null);
     try {
-      const res = await postJson<{ url?: string; free?: boolean }>("/api/checkout", built.req);
+      const res = await postJson<{ url?: string; free?: boolean }>("/api/checkout", { request: built.req, sealed });
       if (res.free) {
-        const data = await postJson<UnlockedPlan>("/api/unlock", { request: built.req });
+        const data = await postJson<UnlockedPlan>("/api/unlock", { request: built.req, sealed });
         const next = { request: built.req, data };
         setUnlocked(next);
         localStorage.setItem(UNLOCKED_KEY, JSON.stringify(next));
         setBusy(false);
         go("plan");
       } else if (res.url) {
-        localStorage.setItem(PENDING_KEY, JSON.stringify(built.req));
+        localStorage.setItem(PENDING_KEY, JSON.stringify({ request: built.req, sealed }));
         window.location.assign(res.url);
       }
     } catch (e) {
-      setNotice({ tone: "error", text: (e as Error).message });
       setBusy(false);
+      if (e instanceof HttpError && e.code === "QUOTE_STALE") {
+        // Spec 004 FR-009: never pay on an old quote; get a fresh one and show it.
+        setQuote(null);
+        go("savings");
+        setNotice({ tone: "info", text: "Your quote was refreshed. Please review it again." });
+        return;
+      }
+      setNotice({ tone: "error", text: (e as Error).message });
     }
   };
 
@@ -215,7 +227,7 @@ export default function FlowApp() {
       <Shell
         step="plan"
         title="Your plan"
-        back={{ label: "Savings", onClick: () => go("savings") }}
+        back={{ label: "Review", onClick: () => go("review") }}
         primary={{ label: "Start a new purchase", onClick: () => confirmRef.current?.showModal() }}
         direction={direction}
       >
@@ -248,7 +260,7 @@ export default function FlowApp() {
     );
   }
 
-  /* ---------- Steps 1–4 ---------- */
+  /* ---------- Steps 1–5 ---------- */
   const step = screen === "plan" ? "savings" : screen;
   const meta = STEPS.find((s) => s.id === step)!;
   const prev = prevStep(step);
@@ -263,28 +275,33 @@ export default function FlowApp() {
   let body: React.ReactNode;
   let subtitle: React.ReactNode;
 
-  if (step === "savings") {
+  if (step === "savings" || step === "review") {
     const current = quote && quote.forReq === reqJson ? quote.quote : null;
     const err = quoteError && quoteError.forReq === reqJson ? quoteError.message : null;
     const state: QuoteState = current ? { status: "ready", quote: current } : err ? { status: "error", message: err } : { status: "loading" };
     const alreadyUnlocked = !!unlocked && JSON.stringify(unlocked.request) === reqJson;
+    const ready = current && !current.infeasibleReason ? current : null;
     subtitle = current ? `${merchant?.name} · ${fmtUsd(current.orderTotalCents)} order with tax` : merchant?.name;
-    body = (
-      <SavingsStep
-        state={state}
-        merchantName={merchant?.name ?? "this"}
-        onRetry={() => setRetry((n) => n + 1)}
-        onChangeCards={() => go("cards")}
-      />
-    );
+    body =
+      step === "review" && ready ? (
+        <ReviewStep answers={answers} quote={ready} onEdit={go} />
+      ) : (
+        <SavingsStep
+          state={state}
+          merchantName={merchant?.name ?? "this"}
+          onRetry={() => setRetry((n) => n + 1)}
+          onChangeCards={() => go("cards")}
+        />
+      );
     if (alreadyUnlocked) primary = { label: "View my plan", onClick: () => go("plan") };
-    else if (current && !current.infeasibleReason)
+    else if (!ready) primary = { label: step === "review" ? "Confirm and pay" : "Review and pay", onClick: () => {}, disabled: true, busy };
+    else if (step === "savings") primary = { label: "Review and pay", onClick: () => go("review") };
+    else
       primary = {
-        label: current.free ? "Unlock my plan (free)" : `Pay ${fmtUsd(current.commissionCents)} and unlock my plan`,
+        label: ready.free ? "Confirm and unlock (free)" : `Confirm and pay ${fmtUsd(ready.commissionCents)}`,
         onClick: payAndUnlock,
         busy,
       };
-    else primary = { label: "Unlock my plan", onClick: () => {}, disabled: true, busy };
   } else {
     const next = nextStep(step)!;
     const onContinue = () => {

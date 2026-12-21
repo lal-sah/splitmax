@@ -7,6 +7,7 @@ import { getCardTemplate } from "@/lib/rules/cards";
 import { fmtUsd } from "@/lib/money";
 import type { FlowAnswers } from "@/lib/flow";
 import type { Mode, QuoteRequest, UnlockedPlan } from "@/lib/types";
+import SavingsBreakdown from "./SavingsBreakdown";
 import { Notice } from "./ui";
 
 export interface Unlocked {
@@ -75,6 +76,9 @@ export default function PlanScreen({
           <b className="text-label">No {MODE_LABELS[mode]} plan.</b> {current.infeasibleReason}
         </Notice>
       )}
+
+      {/* Spec 004 FR-007: the same breakdown, from the same sealed quote, as Savings and Review. */}
+      <SavingsBreakdown quote={data.quote} paidCents={data.commissionPaidCents} header="What you paid for" />
 
       <section className="card space-y-4 p-4 sm:p-5" aria-label="Plan summary">
         <ModeToggle results={data.results} mode={mode} onMode={setMode} />

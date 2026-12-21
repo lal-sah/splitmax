@@ -14,6 +14,6 @@ export async function POST(req: Request) {
   if (!parsed.success) {
     return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Invalid input." }, { status: 400 });
   }
-  const { status, body } = await unlockPlan(parsed.data.request, parsed.data.sessionId);
+  const { status, body } = await unlockPlan(parsed.data.request, parsed.data.sealed, parsed.data.sessionId);
   return NextResponse.json(body, { status });
 }

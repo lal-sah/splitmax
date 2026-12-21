@@ -231,6 +231,8 @@ export interface QuoteRequest {
 
 /** What the customer sees before paying. Never contains per-card amounts or steps. */
 export interface Quote {
+  /** Spec 004: id of the sealed quote this summary belongs to ("" before sealing). */
+  quoteId: string;
   fingerprint: string;
   preTaxSubtotalCents: number;
   taxCents: number;

@@ -2,6 +2,17 @@
 
 export const REQUEST_TIMEOUT_MS = 15_000;
 
+/** A failed response, with its HTTP status and the server's error code (e.g. "QUOTE_STALE"). */
+export class HttpError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+    readonly code?: string,
+  ) {
+    super(message);
+  }
+}
+
 export async function postJson<T>(
   url: string,
   body: unknown,
@@ -21,6 +32,6 @@ export async function postJson<T>(
     throw new Error("We couldn't reach SplitMax. Check your connection and try again.");
   }
   const json = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(json.error ?? `Something went wrong (error ${res.status}). Try again.`);
+  if (!res.ok) throw new HttpError(json.error ?? `Something went wrong (error ${res.status}). Try again.`, res.status, json.code);
   return json as T;
 }

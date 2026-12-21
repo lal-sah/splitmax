@@ -1,4 +1,5 @@
-import { buildQuote, fingerprint, RULES_VERSION } from "./quote";
+import { fingerprint, RULES_VERSION } from "./quote";
+import { QUOTE_TTL_MS, openQuote, sealKey, type SealedQuote } from "./seal";
 import { getMerchant } from "./rules/merchants";
 import { fmtUsd } from "./money";
 import type { aiAudit } from "./gatekeeper";
@@ -6,16 +7,19 @@ import type { QuoteRequest, UnlockedPlan } from "./types";
 
 /*
  * Spec 002: collect the commission with Stripe Checkout and unlock the plan.
- * Stateless (research.md R1): Stripe holds the payment and the input fingerprint,
- * the deterministic solver reproduces the plan for the same inputs.
+ * Stateless (research.md R1): Stripe holds the payment and the input fingerprint.
+ * Spec 004: the quote and its plan travel in a sealed token (lib/seal.ts); checkout
+ * charges its fee and unlock returns its plan, never recomputing either.
  */
 
 const STRIPE_API = "https://api.stripe.com/v1";
 
 export interface PaymentDeps {
   fetch?: typeof fetch;
-  env?: { STRIPE_SECRET_KEY?: string; NODE_ENV?: string; APP_URL?: string };
+  env?: { STRIPE_SECRET_KEY?: string; NODE_ENV?: string; APP_URL?: string; QUOTE_SEAL_SECRET?: string };
+  /** Unused since spec 004 (nothing is recomputed); kept so callers can prove it. */
   ai?: typeof aiAudit;
+  now?: () => number;
 }
 
 type Result<T> = { status: number; body: T | { error: string } };
@@ -25,23 +29,39 @@ const envOf = (deps?: PaymentDeps) =>
     STRIPE_SECRET_KEY: process.env.STRIPE_SECRET_KEY,
     NODE_ENV: process.env.NODE_ENV,
     APP_URL: process.env.APP_URL,
+    QUOTE_SEAL_SECRET: process.env.QUOTE_SEAL_SECRET,
   };
+
+const STALE = {
+  status: 409,
+  body: { error: "Your quote expired or no longer matches your order. Get a fresh quote.", code: "QUOTE_STALE" },
+};
+
+/** Open the token and check it belongs to this order. */
+function sealedFor(req: QuoteRequest, token: string, env: ReturnType<typeof envOf>): SealedQuote | null {
+  const sealed = openQuote(token, sealKey(env));
+  return sealed && sealed.fp === fingerprint(req) ? sealed : null;
+}
 
 /** Payment simulation is allowed only with no Stripe key AND a non-production build. */
 const devPaymentsAllowed = (env: ReturnType<typeof envOf>) => !env.STRIPE_SECRET_KEY && env.NODE_ENV !== "production";
 
 export async function createCheckout(
   req: QuoteRequest,
+  token: string,
   requestOrigin: string,
   deps?: PaymentDeps,
 ): Promise<Result<{ url: string } | { free: true }>> {
   const env = envOf(deps);
-  const { quote } = await buildQuote(req, deps?.ai);
+  const sealed = sealedFor(req, token, env);
+  const now = (deps?.now ?? Date.now)();
+  if (!sealed || now - sealed.iat > QUOTE_TTL_MS || sealed.iat - now > 60_000) return STALE;
+  const quote = sealed.quote;
   if (quote.infeasibleReason) return { status: 422, body: { error: quote.infeasibleReason } };
   if (quote.free) return { status: 200, body: { free: true } };
 
   if (!env.STRIPE_SECRET_KEY) {
-    if (devPaymentsAllowed(env)) return { status: 200, body: { url: `/?session_id=dev_${quote.fingerprint}` } };
+    if (devPaymentsAllowed(env)) return { status: 200, body: { url: `/?session_id=dev_${sealed.id}` } };
     return { status: 503, body: { error: "Payments are not available right now. Please try again later." } };
   }
 
@@ -60,6 +80,7 @@ export async function createCheckout(
     "metadata[fingerprint]": quote.fingerprint,
     "metadata[commission_cents]": String(quote.commissionCents),
     "metadata[rules_version]": RULES_VERSION,
+    "metadata[quote_id]": sealed.id,
   });
 
   try {
@@ -83,9 +104,17 @@ interface StripeSession {
   metadata?: Record<string, string>;
 }
 
-export async function unlockPlan(req: QuoteRequest, sessionId: string | undefined, deps?: PaymentDeps): Promise<Result<UnlockedPlan>> {
+export async function unlockPlan(
+  req: QuoteRequest,
+  token: string,
+  sessionId: string | undefined,
+  deps?: PaymentDeps,
+): Promise<Result<UnlockedPlan>> {
   const env = envOf(deps);
-  const { quote, results } = await buildQuote(req, deps?.ai);
+  const sealed = sealedFor(req, token, env);
+  if (!sealed) return STALE;
+  // No expiry check here: a paid order always unlocks (spec 004 FR-003).
+  const { quote, results } = sealed;
   if (quote.infeasibleReason) return { status: 422, body: { error: quote.infeasibleReason } };
   if (quote.free) return { status: 200, body: { quote, results, commissionPaidCents: 0 } };
 
@@ -95,7 +124,7 @@ export async function unlockPlan(req: QuoteRequest, sessionId: string | undefine
 
   if (sessionId.startsWith("dev_")) {
     if (!devPaymentsAllowed(env)) return paymentRequired;
-    if (sessionId !== `dev_${fp}`) return { status: 403, body: { error: "This payment was for a different order. Get a new quote." } };
+    if (sessionId !== `dev_${sealed.id}`) return { status: 403, body: { error: "This payment was for a different order. Get a new quote." } };
     return { status: 200, body: { quote, results, commissionPaidCents: quote.commissionCents } };
   }
 
@@ -121,7 +150,14 @@ export async function unlockPlan(req: QuoteRequest, sessionId: string | undefine
   if (meta.fingerprint !== fp) {
     return { status: 403, body: { error: "Your order details changed after paying. Restore them, or get a new quote." } };
   }
-  if (session.currency !== "usd" || String(session.amount_total) !== meta.commission_cents) {
+  if (meta.quote_id !== sealed.id) {
+    return { status: 403, body: { error: "This payment was for a different quote. Get a new quote." } };
+  }
+  if (
+    session.currency !== "usd" ||
+    String(session.amount_total) !== meta.commission_cents ||
+    session.amount_total !== quote.commissionCents
+  ) {
     return { status: 403, body: { error: "The payment amount doesn't match the quote." } };
   }
   return { status: 200, body: { quote, results, commissionPaidCents: session.amount_total ?? 0 } };
